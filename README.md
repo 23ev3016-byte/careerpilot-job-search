@@ -92,3 +92,6 @@ Resume evidence alignment accepts a transient resume upload and quotes skill-bea
 
 ### Ashby discovery
 CareerPilot supports `ashby:company` through the documented public job postings endpoint (https://developers.ashbyhq.com/docs/public-job-posting-api). Only explicitly listed jobs and HTTPS Ashby application links are accepted. Company seeds are unverified until scans succeed. Ashby applications use official form handoff; no undocumented submission endpoints are used.
+
+### Live Calendar diagnostic
+Interviews → Test Calendar connection creates, verifies and removes one private, transparent diagnostic event, without guests or notifications, only after explicit approval. An uncertain outcome blocks repeated creation; Cleanup test event can reconcile the stored diagnostic ID. This test runs against your connected calendar only when you click it; CI mocks provider calls.

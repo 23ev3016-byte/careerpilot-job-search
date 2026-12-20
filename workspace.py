@@ -498,6 +498,55 @@ def google_self_test(a:Approval):
         return {'ok':True,'message_id':result['id'],'recipient':account}
 
 
+
+@app.post('/api/workspace/google/calendar-self-test')
+def calendar_self_test(a:Approval):
+    """Explicitly authorized create/read/delete of one private, transparent test event."""
+    if not a.confirm:fail(422,'Confirm the temporary private calendar event test')
+    with GOOGLE_LOCK:
+        access()
+        with db() as c:
+            previous=setting(c,'calendar_self_test_pending','')
+            if previous:fail(409,'Prior test outcome uncertain. Check your calendar for the test event; use cleanup first.')
+            if time.time()-setting(c,'calendar_self_test_last',0)<60:fail(429,'Wait at least 60 seconds before another test')
+            event_id=secrets.token_hex(16)
+            put(c,'calendar_self_test_pending',event_id);put(c,'calendar_self_test_last',time.time());audit(c,'calendar.test.approved',event_id)
+        begin=datetime.now(timezone.utc)+timedelta(hours=1)
+        event={'id':event_id,'summary':'CareerPilot diagnostic — temporary test','start':{'dateTime':begin.isoformat()},'end':{'dateTime':(begin+timedelta(minutes=5)).isoformat()},'visibility':'private','transparency':'transparent','reminders':{'useDefault':False},'extendedProperties':{'private':{'careerpilotDiagnostic':'1'}}}
+        url=CAL+'/'+event_id
+        try:
+            created=google('POST',CAL,json=event,params={'sendUpdates':'none'})
+            verified=google('GET',url)
+            if created.get('id')!=event_id or verified.get('id')!=event_id or verified.get('extendedProperties',{}).get('private',{}).get('careerpilotDiagnostic')!='1':raise ValueError('Unverified test event')
+            response=requests.delete(url,headers={'Authorization':'Bearer '+access()},params={'sendUpdates':'none'},timeout=20)
+            if response.status_code!=204:raise ValueError('Unconfirmed cleanup')
+        except Exception:
+            with db() as c:audit(c,'calendar.test.uncertain',event_id)
+            fail(502,'Calendar test or cleanup unconfirmed. Use Cleanup test event or inspect your own calendar. Do not repeat creation.')
+        with db() as c:
+            put(c,'calendar_self_test_pending','');put(c,'calendar_self_test_verified',now());audit(c,'calendar.test.verified',event_id)
+        return {'ok':True,'created':True,'read':True,'deleted':True}
+
+@app.post('/api/workspace/google/calendar-test-cleanup')
+def calendar_test_cleanup(a:Approval):
+    if not a.confirm:fail(422,'Confirm cleanup of the previously created diagnostic event only')
+    with GOOGLE_LOCK:
+        access()
+        with db() as c:event_id=setting(c,'calendar_self_test_pending','')
+        if not event_id:return {'ok':True,'note':'No pending diagnostic'}
+        url=CAL+'/'+event_id
+        try:
+            response=requests.get(url,headers={'Authorization':'Bearer '+access()},timeout=20)
+            if response.status_code not in (404,410):
+                response.raise_for_status();event=response.json()
+                if event.get('id')!=event_id or event.get('extendedProperties',{}).get('private',{}).get('careerpilotDiagnostic')!='1':fail(409,'Event identity not confirmed; inspect Calendar manually')
+                response=requests.delete(url,headers={'Authorization':'Bearer '+access()},params={'sendUpdates':'none'},timeout=20)
+                if response.status_code not in (204,404,410):raise ValueError('Unconfirmed cleanup')
+        except HTTPException:raise
+        except Exception:fail(502,'Cleanup unconfirmed; inspect Calendar manually')
+        with db() as c:put(c,'calendar_self_test_pending','');audit(c,'calendar.test.cleanup',event_id)
+        return {'ok':True,'note':'Diagnostic absent or removed'}
+
 import advanced  # register advanced routes
 import discovery  # register discovery and shortlist routes
 import workflow  # register review automation and secure restore
