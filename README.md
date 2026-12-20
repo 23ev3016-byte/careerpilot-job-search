@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.7 local agentic workspace
+# CareerPilot AI · v0.8 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -80,3 +80,6 @@ Job scans show batch progress and last-responding boards. Recruiters can propose
 
 ## Private server credential storage
 On Windows the existing vault is unchanged. On a private Linux server, install requirements-cloud.txt and set CAREERPILOT_VAULT_KEY_FILE to a separate Fernet key file. The remember checkbox encrypts the refresh token in the data directory. CAREERPILOT_AUTO_RESTORE=1 optionally restores only a previously remembered connection on startup. The key must remain separate from data backups. Google testing-mode tokens may expire after seven days; reconnection remains necessary. See deploy/PRIVATE_SERVER.md before deploying. This is single-owner private infrastructure, not public multi-user SaaS.
+
+## v0.8 private deployment and application readiness
+Applications → Check application readiness checks up to eight recent saved/approved jobs that have not been attempted via email. It fetches current public employer listings, identifies explicitly stated email routes or official web forms, and never submits or sends anything. Private VM deployment files and a container CI check are included; see deploy/PRIVATE_SERVER.md. No public SaaS or multi-user authentication is claimed.

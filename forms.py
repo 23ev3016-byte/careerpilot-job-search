@@ -4,7 +4,9 @@ from urllib.parse import quote
 import requests
 from pydantic import BaseModel,Field
 import workspace as w
-from advanced import job_record,fresh_job
+from advanced import job_record,fresh_job,candidates
+from fastapi import HTTPException
+from concurrent.futures import ThreadPoolExecutor
 
 def questions_from(data):
     out=[]
@@ -52,3 +54,30 @@ def preparation(x:Answers):
     values={k:v.strip() for k,v in x.answers.items() if v.strip()}
     if p.get('name') and not values.get('full_name'):values['full_name']=p['name']
     return {'title':j['title'],'company':j['company'],'answers':values,'note':'Candidate-supplied text only; review before copying. No external submission or persistent answer storage.'}
+
+def check_route(job):
+    result={'job_id':job['id'],'title':job['title'],'company':job['company'],'route':'unverified','url':None,'email_options':[]}
+    try:
+        fresh,_=fresh_job(job['id'])
+        url=w.safe_url(fresh.get('url'))
+        if not url:return {**result,'note':'Official link unavailable; review manually.'}
+        options=candidates(fresh.get('description',''))
+        return {**result,'url':url,'route':'email instruction found' if options else 'official web form','email_options':options,'note':'Review current employer instructions and eligibility. No application submitted.'}
+    except HTTPException as exc:
+        return {**result,'note':'Current listing not returned by its public board.' if exc.status_code==409 else 'Could not revalidate the listing; retry manually.'}
+    except Exception:
+        return {**result,'note':'Could not revalidate the listing; retry manually.'}
+
+@w.app.get('/api/workspace/application-readiness')
+def readiness():
+    """Read-only check of up to eight saved or approved, unattempted applications."""
+    with w.db() as c:
+        rows=c.execute("""SELECT j.data FROM jobs j JOIN applications a ON a.job_id=j.id
+            LEFT JOIN email_applications e ON e.job_id=j.id
+            WHERE a.status IN ('Saved','Approved for application') AND e.job_id IS NULL
+            ORDER BY a.updated DESC LIMIT 8""").fetchall()
+        jobs=[w.loads(row['data']) for row in rows]
+    if not jobs:return {'items':[],'submitted':0,'note':'No unattempted saved applications to check.'}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        items=list(pool.map(check_route,jobs))
+    return {'items':items,'submitted':0,'note':'Checks up to eight recent saved applications; employer screening and actual submission remain unverified.'}

@@ -74,3 +74,17 @@ $('suggestContacts').onclick=()=>perform(async()=>{
   }));root.append(d)
  }
 });
+
+$('checkReadiness').onclick=async()=>{
+ const b=$('checkReadiness'),root=$('readinessResults');b.disabled=true;root.textContent='Checking saved applications against official sources…';
+ try{
+  const result=await api('/application-readiness');root.replaceChildren(el('p',result.note));
+  for(const item of result.items){
+   const d=card();d.append(el('h3',item.title+' — '+item.company),el('p',item.route),el('p',item.note));
+   if(item.url)d.append(link('Open current official listing',item.url));
+   for(const option of item.email_options)d.append(el('p',option.email+' — '+option.evidence));
+   if(item.url)d.append(btn('Prepare official form',()=>openForm(item.job_id)));
+   root.append(d);
+  }
+ }catch(e){root.textContent=e.message}finally{b.disabled=false}
+};
