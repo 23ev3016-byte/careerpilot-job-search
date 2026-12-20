@@ -6,3 +6,5 @@
 - Local model: optional Ollama integration already exists, no external paid inference.
 - Billing: no cloud provisioning or paid services performed. GitHub Actions can incur charges outside included minutes if paid usage is enabled; this change intentionally skips automatic CI until the owner verifies spending limits. Run local Python/Node tests instead.
 References: https://render.com/docs/free ; https://docs.cloud.google.com/free/docs/free-cloud-features ; https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm ; https://learn.microsoft.com/en-us/linkedin/talent/apply-connect ; https://developer.chrome.com/docs/extensions/get-started/tutorial/scripts-activetab .
+
+For the latest optional password-protected private hosting configuration and local test commands, see [FREE_PRIVATE_HOST.md](FREE_PRIVATE_HOST.md).

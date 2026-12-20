@@ -1,0 +1,6 @@
+services:
+  careerpilot:
+    environment:
+      CAREERPILOT_AUTH_FILE: /run/careerpilot/owner.auth.json
+    volumes:
+      - ./secrets/owner.auth.json:/run/careerpilot/owner.auth.json:ro

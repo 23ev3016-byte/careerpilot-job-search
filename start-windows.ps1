@@ -24,7 +24,7 @@ if (!$env:GOOGLE_CLIENT_ID -or !$env:GOOGLE_CLIENT_SECRET) {
     }
     $dialog.Dispose()
 }
-& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py
+& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py
 if ($LASTEXITCODE -ne 0) { throw "Python compilation failed" }
 Write-Host "Open http://127.0.0.1:8001/workspace. Keep this window open."
 & $python -m uvicorn workspace:app --host 127.0.0.1 --port 8001 --no-access-log

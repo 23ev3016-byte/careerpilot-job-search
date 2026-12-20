@@ -109,3 +109,6 @@ Browser assistant supports explicitly supplied given/family names (no name guess
 
 ## v1.5 private access and voice rehearsal
 For optional password protection of one private instance, run `python private_auth.py secrets/owner.auth.json`, then set `CAREERPILOT_AUTH_FILE` to that file before starting. Uses scrypt password hashing; access fails closed if the file is missing/invalid. Keep access on loopback/SSH only, never public HTTP. This is not multi-tenant SaaS. Private voice rehearsal uses only local browser speech voices and temporary in-memory microphone recordings; playback/discard and a three-minute limit are provided. No online transcription, LLM audio scoring, or recording upload.
+
+### Local verification and authenticated self-hosting
+See [free private deployment](deploy/FREE_PRIVATE_HOST.md). The optional compose.private-auth.yaml override mounts a separately generated password hash file for the owner. Run verify-local.ps1 to perform Python/Node checks without GitHub runners; add -Browser for Chromium. Neither a public cloud instance nor multi-tenant service is provisioned. Full v1.5 tests must be executed locally or with owner-approved CI budget.

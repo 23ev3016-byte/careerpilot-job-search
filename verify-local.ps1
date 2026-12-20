@@ -1,0 +1,25 @@
+param([switch]$Browser)
+$ErrorActionPreference="Stop"
+Set-Location $PSScriptRoot
+$python=Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+if(!(Test-Path -LiteralPath $python)){py -m venv .venv;if($LASTEXITCODE -ne 0){throw "Virtual environment creation failed"}}
+function Run-Step([string]$Label,[scriptblock]$Command){
+ Write-Host "`n--- $Label ---"
+ & $Command
+ if($LASTEXITCODE -ne 0){throw "$Label failed"}
+}
+Run-Step "Install open-source test dependencies" {& $python -m pip install -r requirements-dev.txt}
+Run-Step "Compile Python" {& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py}
+Run-Step "Backend regression tests" {& $python -m pytest -q}
+if(Get-Command node -ErrorAction SilentlyContinue){
+ foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","browser-assistant/popup.js")){
+  Run-Step "JavaScript syntax: $file" {node --check $file}
+ }
+ Run-Step "Browser assistant simulated forms" {node browser-assistant/test.js}
+}else{Write-Warning "Node.js unavailable; extension tests not executed."}
+if($Browser){
+ Run-Step "Install Playwright" {& $python -m pip install playwright}
+ Run-Step "Install Chromium" {& $python -m playwright install chromium}
+ Run-Step "Browser smoke test" {& $python scripts/browser_smoke.py}
+}else{Write-Warning "Full Chromium smoke test not selected; rerun with -Browser."}
+Write-Host "Selected checks passed. No cloud runner used."
