@@ -115,3 +115,6 @@ See [free private deployment](deploy/FREE_PRIVATE_HOST.md). The optional compose
 
 ## v1.6 title-first matching
 Technical-only title filtering defaults on in the personal workspace (toggle off for other careers). Target roles accept comma-separated alternatives and explicit title-family aliases. Generic seniority tokens no longer suffice for specific role searches. India and common Indian city aliases are supported without treating globally remote listings as India-eligible. Old saved applications are retained; readiness rechecks current fit. Changing only scheduling preferences no longer invalidates the latest job list.
+
+### Company-wide recruiter discovery
+Recruiters → Research matched company career boards checks up to six current high-scoring companies via their public ATS feeds. Only role-based addresses accompanied by an explicit general hiring inquiry invitation are proposed. Contact research provides official public board links and a manual web-search handoff. It does not crawl arbitrary company sites, guess personal email addresses, or contact recruiters automatically. Other jobs' role-specific application instructions are not treated as permission for unrelated outreach.

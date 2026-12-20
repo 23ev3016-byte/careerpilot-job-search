@@ -48,12 +48,13 @@ class Answers(BaseModel):
 @w.app.post('/api/workspace/form-preparation')
 def preparation(x:Answers):
     j,p=job_record(x.job_id)
+    warnings=w.fit_warnings(j,p)
     allowed={'full_name','email','phone','portfolio','availability','experience','education','cover_note'}
     if set(x.answers)-allowed or any(len(v)>2000 for v in x.answers.values()):w.fail(422,'Unsupported or oversized answer')
     # Values are intentionally transient, not stored in the database or sent.
     values={k:v.strip() for k,v in x.answers.items() if v.strip()}
     if p.get('name') and not values.get('full_name'):values['full_name']=p['name']
-    return {'title':j['title'],'company':j['company'],'answers':values,'note':'Candidate-supplied text only; review before copying. No external submission or persistent answer storage.'}
+    return {'title':j['title'],'company':j['company'],'answers':values,'fit_warnings':warnings,'note':'Candidate-supplied text only; review before copying. No external submission or persistent answer storage.'}
 
 def check_route(job):
     result={'job_id':job['id'],'title':job['title'],'company':job['company'],'route':'unverified','url':None,'email_options':[]}

@@ -76,3 +76,40 @@ def contact_suggestions():
             if len(proposals)>=20:break
         if len(proposals)>=20:break
     return {'contacts':proposals,'note':'Evidence from latest scan; revalidate specific listing before saving. No contact saved or message sent.'}
+
+@app.get('/api/workspace/company-contact-research')
+def company_contact_research():
+    """Check public boards for explicit company-wide hiring contact invitations."""
+    from app import fetch_board
+    from workspace import fit_warnings,Profile
+    from concurrent.futures import ThreadPoolExecutor
+    with db() as c:
+        p=setting(c,'profile',Profile().model_dump())
+        ids=set(setting(c,'latest_job_ids',[]))
+        jobs=[loads(row['data']) for row in c.execute('SELECT data FROM jobs')]
+        known={row['email'].casefold() for row in c.execute('SELECT email FROM contacts')}
+    boards={}
+    for job in sorted(jobs,key=lambda x:-(x.get('score') or 0)):
+        if job['id'] not in ids or (job.get('score') or 0)<50 or fit_warnings(job,p):continue
+        key=job.get('source','')+':'+job.get('company','')
+        if re.fullmatch(r'(greenhouse|lever|ashby):[a-z0-9][a-z0-9_-]{0,79}',key):boards.setdefault(key,job)
+        if len(boards)>=6:break
+    def research(board):
+        provider,slug=board.split(':',1)
+        public={'greenhouse':'https://job-boards.greenhouse.io/','lever':'https://jobs.lever.co/','ashby':'https://jobs.ashbyhq.com/'}[provider]+slug
+        info={'board':board,'company':slug,'url':public,'status':'checked','contacts':[]}
+        try:
+            for job in fetch_board(board):
+                for item in extract_hiring_contacts(job):
+                    # Other job's role-specific email instructions cannot authorize outreach to the target role.
+                    if re.search(r'\b(?:general (?:hiring|recruitment|career|job|employment) (?:questions|inquiries|enquiries)|(?:questions|inquiries|enquiries) about (?:our )?(?:careers|recruitment|hiring)|(?:careers|recruitment|hiring) (?:questions|inquiries|enquiries))\b',item['evidence'],re.I):
+                        info['contacts'].append({**item,'source_job_id':job['id'],'source_title':job['title']})
+        except Exception:info['status']='unverified; public board did not respond'
+        return info
+    with ThreadPoolExecutor(max_workers=3) as pool:results=list(pool.map(research,boards))
+    contacts=[]
+    for result in results:
+        for item in result.pop('contacts'):
+            if item['email'] not in known and len(contacts)<20:
+                known.add(item['email']);contacts.append(item)
+    return {'companies':results,'contacts':contacts,'note':'Checks up to six companies from current strong matches. Only explicit general hiring contact invitations are proposed. Review the original source; no message sent. A company board may not publish an email.'}
