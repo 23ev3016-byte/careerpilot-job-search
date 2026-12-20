@@ -65,6 +65,7 @@ class Profile(BaseModel):
     min_monthly_inr:int=Field(default=0,ge=0,le=10000000)
     level:str=Field(default='any',pattern='^(any|intern|entry|early)$')
     scheduled:bool=False
+    auto_prepare:bool=False
     interval_hours:int=Field(default=6,ge=1,le=168)
     evidence:str=Field(default='',max_length=3000)
 class Application(BaseModel):
@@ -201,6 +202,12 @@ def scan():
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
             report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
+        if p.get('auto_prepare'):
+            from workflow import prepare_review
+            try:report['prepared']=prepare_review()
+            except Exception:
+                report['prepared']={'error':'Preparation failed; scan results remain saved'}
+            with db() as c:put(c,'scan',report)
         return report
     finally:SCAN_LOCK.release()
 @app.post('/api/workspace/scan')
@@ -260,10 +267,10 @@ def config():
     if not cid or not secret:fail(503,'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your local environment')
     return cid,secret
 @app.post('/api/workspace/google/connect')
-def google_connect():
+def google_connect(remember:bool=False):
     cid,_=config();s=secrets.token_urlsafe(32);verifier=secrets.token_urlsafe(64);challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     with GOOGLE_LOCK:
-        OAUTH_STATES.clear();OAUTH_STATES[s]=(time.time()+600,verifier)
+        OAUTH_STATES.clear();OAUTH_STATES[s]=(time.time()+600,verifier,remember)
     return {'url':'https://accounts.google.com/o/oauth2/v2/auth?'+urlencode(dict(client_id=cid,redirect_uri=REDIRECT,response_type='code',scope=' '.join(SCOPES),state=s,access_type='offline',prompt='consent select_account',code_challenge=challenge,code_challenge_method='S256'))}
 @app.get('/api/workspace/google/callback')
 def google_callback(state:str='',code:str='',error:str=''):
@@ -300,16 +307,29 @@ def google_callback(state:str='',code:str='',error:str=''):
         put(c,'mailbox',account)
     with GOOGLE_LOCK:
         TOKEN.clear();TOKEN.update(t,account=account,expires_at=time.time()+int(t.get('expires_in',3600)))
+        from vault import store_token, forget_token
+        if entry[2]:
+            try:store_token(DB,cid,account,t.get('refresh_token',''))
+            except Exception:
+                with db() as c:audit(c,'google.vault.unavailable','Session connected; secure persistence failed')
+        else:
+            try:forget_token(DB)
+            except Exception:
+                with db() as c:audit(c,'google.vault.warning','Could not remove previously remembered token; use Forget saved connection')
     return RedirectResponse('/workspace')
 @app.post('/api/workspace/google/disconnect')
 def google_disconnect():
     with GOOGLE_LOCK:
         token=TOKEN.get('refresh_token') or TOKEN.get('access_token');TOKEN.clear();OAUTH_STATES.clear()
+    from vault import forget_token
+    forgotten=True
+    try:forget_token(DB)
+    except Exception:forgotten=False
     revoked=None
     if token:
         try:revoked=requests.post('https://oauth2.googleapis.com/revoke',data={'token':token},timeout=15).ok
         except requests.RequestException:revoked=False
-    return {'ok':True,'revoked':revoked}
+    return {'ok':True,'revoked':revoked,'forgotten':forgotten}
 def access():
     with GOOGLE_LOCK:
         if not TOKEN.get('access_token'):fail(409,'Connect your own Google account first')
@@ -462,3 +482,4 @@ def google_self_test(a:Approval):
 
 import advanced  # register advanced routes
 import discovery  # register discovery and shortlist routes
+import workflow  # register review automation and secure restore

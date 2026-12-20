@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.5 local agentic workspace
+# CareerPilot AI · v0.6 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -69,3 +69,6 @@ For port 8001, set `$env:CAREERPILOT_GOOGLE_REDIRECT = "http://127.0.0.1:8001/ap
 
 ## v0.5 discovery and shortlist
 Expanded board identifiers are unverified seeds; up to 120 may be selected, scanned in batches of eight. Candidate settings include optional experience, graduation cohort hints (not verified eligibility) and minimum skill score. Early-career mode combines internships and entry roles. Shortlisting saves jobs for review, never submits them. Hiring contacts are role-based mailboxes found in fresh official job listing text. Review evidence before contact. Google tokens remain session-only.
+
+## v0.6 review workflow
+Use Prepare review queue & drafts to save up to ten current matches and prepare up to five drafts for previously reviewed company contacts. Enable Auto prepare in Candidate settings to run this after scans. No email or application is submitted automatically. Reply analysis provides rule-based cues only. Optional Windows Credential Manager remembers a refresh token only after explicit opt-in when connecting; install the updated requirements first. Restore remembered connection uses the same local OAuth client ID/secret and rechecks Gmail identity. Google test-mode refresh tokens may expire; reconnect when necessary. No plaintext token file or public deployment is used. Disconnect attempts revocation and removal; Forget removes the local remembered credential only.

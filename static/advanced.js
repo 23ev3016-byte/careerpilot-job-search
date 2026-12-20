@@ -14,3 +14,5 @@
  $('previewReply').onclick=()=>perform(async()=>{if(!$('replyChoice').value)throw Error('Choose reply');const r=await api('/reply-preview?outreach_id='+encodeURIComponent($('replyChoice').value));$('replyPreview').textContent=[r.from,r.subject,r.date,r.snippet].join('\n')});
  $('draftReply').onclick=()=>perform(async()=>{if(!$('replyChoice').value)throw Error('Choose reply');await api('/reply-draft','POST',{outreach_id:$('replyChoice').value,facts:$('replyFacts').value});tab('outreach')});
 })();
+
+$('analyzeReply').onclick=()=>perform(async()=>{if(!$('replyChoice').value)throw Error('Choose a reply');const r=await api('/reply-analysis?outreach_id='+encodeURIComponent($('replyChoice').value));$('replyPreview').textContent=r.snippet;$('replySignals').textContent=r.labels.join(' · ')+'. '+r.note});
