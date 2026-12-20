@@ -101,3 +101,6 @@ Today → Scan & prepare today’s review queue combines live public board disco
 
 ## v1.3 zero-cost application assistance
 See [zero-cost alternatives](deploy/ZERO_COST.md) for optional browser-assisted contact field filling, manual job portal handoffs, separate Windows installations and private self-hosting. No paid service or public deployment is activated. Run `node browser-assistant/test.js` and `python -m pytest -q` locally for validation.
+
+## v1.4 local AI evidence selection
+Optional local Ollama ranks original evidence lines by returning only validated unique indices; invalid or unavailable responses fall back to deterministic keyword relevance. No generated experience or new resume claims enter the result. The app uses a loopback-only model endpoint with proxy bypass and no redirects. Install a local model separately if desired; use the deterministic fallback without a model.
