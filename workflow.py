@@ -78,3 +78,33 @@ def forget_google(a:w.Approval):
     try:vault.forget_token(w.DB)
     except Exception:w.fail(409,'Could not remove secure saved connection; check Windows Credential Manager')
     return {'ok':True}
+
+def check_application_replies():
+    """Inspect only original email application threads, without sending."""
+    from urllib.parse import quote
+    from email.utils import parseaddr
+    from datetime import datetime,timezone
+    with w.db() as c:
+        rows=[dict(r) for r in c.execute("SELECT * FROM email_applications WHERE status='sent' AND provider_id IS NOT NULL ORDER BY created DESC LIMIT 50")]
+    count=0;errors=0
+    for row in rows:
+        try:
+            sent=w.google('GET',w.GMAIL+'/messages/'+quote(row['provider_id'],safe=''),params={'format':'metadata'})
+            thread=sent.get('threadId')
+            if not thread:raise ValueError('No thread')
+            result=w.google('GET',w.GMAIL+'/threads/'+quote(thread,safe=''),params={'format':'metadata','metadataHeaders':['From','Subject']})
+        except Exception:errors+=1;continue
+        for msg in result.get('messages',[]):
+            if msg.get('id')==row['provider_id'] or 'SENT' in msg.get('labelIds',[]):continue
+            headers={h['name'].lower():h['value'] for h in msg.get('payload',{}).get('headers',[])}
+            if parseaddr(headers.get('from',''))[1].casefold()!=row['recipient'].casefold():continue
+            try:received=datetime.fromtimestamp(int(msg['internalDate'])/1000,timezone.utc)
+            except (KeyError,ValueError,TypeError,OverflowError):continue
+            if received<=datetime.fromisoformat(row['created']):continue
+            with w.db() as c:
+                if not c.execute("UPDATE email_applications SET status='replied' WHERE job_id=? AND status='sent'",(row['job_id'],)).rowcount:break
+                c.execute("UPDATE applications SET status='Recruiter replied',updated=? WHERE job_id=? AND status='Applied'",(w.now(),row['job_id']))
+                w.audit(c,'application.email.reply',row['job_id']+' — incoming message detected; read original in Gmail')
+                count+=1
+            break
+    return {'replies':count,'errors':errors}

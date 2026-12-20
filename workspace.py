@@ -398,7 +398,9 @@ def check_replies():
                 c.execute("UPDATE applications SET status='Recruiter replied',updated=? WHERE job_id=? AND status IN ('Saved','Approved for application','Applied')",(now(),r['job_id']))
                 audit(c,'outreach.reply',r['id'])
             count+=1;break
-    return {'replies':count,'errors':errors}
+    from workflow import check_application_replies
+    app_result=check_application_replies()
+    return {'replies':count+app_result['replies'],'errors':errors+app_result['errors']}
 @app.post('/api/workspace/replies')
 def replies():return check_replies()
 def followups():
