@@ -485,3 +485,4 @@ def google_self_test(a:Approval):
 import advanced  # register advanced routes
 import discovery  # register discovery and shortlist routes
 import workflow  # register review automation and secure restore
+import forms  # register read-only application preparation

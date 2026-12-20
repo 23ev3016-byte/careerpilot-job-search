@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.6 local agentic workspace
+# CareerPilot AI · v0.7 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -72,3 +72,6 @@ Expanded board identifiers are unverified seeds; up to 120 may be selected, scan
 
 ## v0.6 review workflow
 Use Prepare review queue & drafts to save up to ten current matches and prepare up to five drafts for previously reviewed company contacts. Enable Auto prepare in Candidate settings to run this after scans. No email or application is submitted automatically. Reply analysis provides rule-based cues only. Optional Windows Credential Manager remembers a refresh token only after explicit opt-in when connecting; install the updated requirements first. Restore remembered connection uses the same local OAuth client ID/secret and rechecks Gmail identity. Google test-mode refresh tokens may expire; reconnect when necessary. No plaintext token file or public deployment is used. Disconnect attempts revocation and removal; Forget removes the local remembered credential only.
+
+## v0.7 official application preparation
+In Applications, choose Prepare official form. For Greenhouse, the documented read-only job endpoint returns the current public application fields, including required flags. Lever uses the current official form link. Candidate-supplied answers are formatted locally for copy/paste; they are neither saved nor submitted. No automated answers to screening, legal, or demographic questions. Employer-authorized API submission is not enabled because employer-issued credentials are required. See https://docs.greenhouse.io/job-board.
