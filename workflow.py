@@ -11,7 +11,7 @@ def prepare_review():
         p=w.Profile.model_validate(w.setting(c,'profile',{})).model_dump()
         ids=set(w.setting(c,'latest_job_ids',[]))
         jobs=[w.loads(r['data']) for r in c.execute('SELECT data FROM jobs') if w.loads(r['data'])['id'] in ids]
-        jobs=[j for j in jobs if (j.get('score') or 0)>=max(50,p['minimum_match']) and j.get('graduation_hint',{}).get('status')!='review']
+        jobs=[j for j in jobs if (j.get('score') or 0)>=max(50,p['minimum_match']) and j.get('graduation_hint',{}).get('status')!='review' and not w.fit_warnings(j,p)]
         jobs.sort(key=lambda j:(-j['score'],j['id']))
         saved=0;drafts=0;used=set()
         for j in jobs[:10]:

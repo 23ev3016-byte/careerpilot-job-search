@@ -112,3 +112,6 @@ For optional password protection of one private instance, run `python private_au
 
 ### Local verification and authenticated self-hosting
 See [free private deployment](deploy/FREE_PRIVATE_HOST.md). The optional compose.private-auth.yaml override mounts a separately generated password hash file for the owner. Run verify-local.ps1 to perform Python/Node checks without GitHub runners; add -Browser for Chromium. Neither a public cloud instance nor multi-tenant service is provisioned. Full v1.5 tests must be executed locally or with owner-approved CI budget.
+
+## v1.6 title-first matching
+Technical-only title filtering defaults on in the personal workspace (toggle off for other careers). Target roles accept comma-separated alternatives and explicit title-family aliases. Generic seniority tokens no longer suffice for specific role searches. India and common Indian city aliases are supported without treating globally remote listings as India-eligible. Old saved applications are retained; readiness rechecks current fit. Changing only scheduling preferences no longer invalidates the latest job list.

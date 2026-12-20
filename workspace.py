@@ -10,7 +10,7 @@ import requests
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
-from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url
+from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
@@ -59,6 +59,7 @@ class Profile(BaseModel):
     skills:list[str]=Field(default_factory=list,max_length=100)
     role:str=Field(default='',max_length=150)
     location:str=Field(default='',max_length=150)
+    technical_only:bool=True
     boards:list[str]=Field(default_factory=list,max_length=120)
     experience_years:int|None=Field(default=None,ge=0,le=50)
     graduation_year:int|None=Field(default=None,ge=1950,le=2100)
@@ -119,7 +120,10 @@ def level_hint(title,description):
     if re.search(r'\b(junior|graduate|entry.level|associate|new grad|fresher)\b',t):return 'entry'
     return 'unknown'
 def enrich(j,p):
-    j=dict(j);j['salary']=salary_monthly(j.get('description',''));j['level_hint']=level_hint(j['title'],j.get('description',''))
+    j=dict(j)
+    if not title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))[0]:return None
+    if not location_fit(j.get('location',''),p.get('location','')):return None
+    j['salary']=salary_monthly(j.get('description',''));j['level_hint']=level_hint(j['title'],j.get('description',''))
     j['experience_minimum']=experience_minimum(j.get('description',''))
     if j.get('employment_type')=='Intern' and j['level_hint']!='experienced':j['level_hint']='intern'
     years=j['experience_minimum']
@@ -187,10 +191,36 @@ def profile(p:Profile):
     for b in p.boards:
         if not re.fullmatch(r'(greenhouse|lever|ashby):[a-z0-9][a-z0-9_-]{0,79}',b):fail(422,'Invalid public ATS board: '+b)
     with db() as c:
-        old=setting(c,'profile',Profile().model_dump())
-        if old!=p.model_dump():put(c,'latest_job_ids',[])
+        old=Profile.model_validate(setting(c,'profile',{})).model_dump()
+        new=p.model_dump()
+        search_fields=('skills','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
+        if any(old[k]!=new[k] for k in search_fields):put(c,'latest_job_ids',[])
         put(c,'profile',p.model_dump());audit(c,'profile.saved','Preferences saved; scheduling '+str(p.scheduled))
     return {'ok':True}
+
+def fit_warnings(job,profile):
+    """Recheck historical queue against current settings without deleting it."""
+    if not job.get('title'):return []
+    p=Profile.model_validate(profile).model_dump()
+    problems=[]
+    ok,_,reason=title_fit(job['title'],p['role'],p['technical_only'])
+    if not ok:problems.append(reason)
+    if p['location'] and not location_fit(job.get('location',''),p['location']):problems.append('Location preference not confirmed')
+    years=experience_minimum(job.get('description',''))
+    if p['experience_years'] is not None and years is not None and years>p['experience_years']:problems.append('Explicit experience exceeds preference')
+    if p['experience_years'] is None and p['level']!='any' and years is not None and years>=2:problems.append('Experience requires review')
+    actual=level_hint(job['title'],job.get('description',''))
+    if job.get('employment_type')=='Intern' and actual!='experienced':actual='intern'
+    if actual=='unknown' and years is not None and years>=2:actual='experienced'
+    if p['level']=='early' and actual not in ('entry','intern') or p['level'] not in ('any','early') and actual!=p['level']:problems.append('Role seniority does not match')
+    if p['min_monthly_inr']:
+        salary=salary_monthly(job.get('description',''))
+        if not salary or salary['min']<p['min_monthly_inr']:problems.append('Minimum compensation not confirmed')
+    from discovery import graduation_hint
+    if graduation_hint(job.get('description',''),p['graduation_year'])['status']=='review':problems.append('Graduation cohort requires review')
+    if p['minimum_match'] and (job.get('score') or 0)<p['minimum_match']:problems.append('Saved match score below current threshold')
+    return problems
+
 def scan():
     if not SCAN_LOCK.acquire(False):fail(409,'Scan already running')
     try:
@@ -201,7 +231,7 @@ def scan():
         SCAN_PROGRESS.update(running=True,completed=0,total=len(boards))
         result={'jobs':[],'fetched':0,'errors':[]}
         for start in range(0,len(boards),8):
-            batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],limit=8000))
+            batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],technical_only=p['technical_only'],limit=8000))
             result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
             SCAN_PROGRESS['completed']=min(start+8,len(boards))
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())

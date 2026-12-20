@@ -58,7 +58,9 @@ def preparation(x:Answers):
 def check_route(job):
     result={'job_id':job['id'],'title':job['title'],'company':job['company'],'route':'unverified','url':None,'email_options':[]}
     try:
-        fresh,_=fresh_job(job['id'])
+        fresh,p=fresh_job(job['id'])
+        warnings=w.fit_warnings({**job,**fresh},p)
+        if warnings:return {**result,'route':'fit review required','note':'; '.join(warnings)+'. No application submitted.'}
         url=w.safe_url(fresh.get('url'))
         if not url:return {**result,'note':'Official link unavailable; review manually.'}
         options=candidates(fresh.get('description',''))

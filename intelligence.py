@@ -39,6 +39,7 @@ def decision_brief():
         if job['id'] not in ids:continue
         score=job.get('score') or 0; reasons=[]; warnings=[]
         status=applications.get(job['id'])
+        warnings.extend(w.fit_warnings(job,p.model_dump()))
         if score>=max(50,p.minimum_match):reasons.append('Matches configured score threshold')
         else:warnings.append('Low or unknown keyword match')
         grad=job.get('graduation_hint',{})
@@ -47,7 +48,7 @@ def decision_brief():
         if not job.get('salary'):warnings.append('Compensation unconfirmed')
         if status and status not in ('Saved','Approved for application') or job['id'] in attempted:
             action='Track existing application'
-        elif score<max(50,p.minimum_match) or grad.get('status')=='review':
+        elif score<max(50,p.minimum_match) or grad.get('status')=='review' or w.fit_warnings(job,p.model_dump()):
             action='Review fit before shortlisting'
         else:action='Prepare application for review'
         result.append({'id':job['id'],'title':job['title'],'company':job['company'],'score':score,'action':action,'reasons':reasons,'warnings':warnings,'status':status})

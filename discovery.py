@@ -31,7 +31,9 @@ def shortlist(x:Queue):
     with db() as c:
         ids=set(setting(c,'latest_job_ids',[]))
         items=[loads(r['data']) for r in c.execute('SELECT data FROM jobs') if loads(r['data'])['id'] in ids]
-        items=[j for j in items if j.get('score') is not None and j['score']>=x.threshold]
+        from workspace import fit_warnings,Profile
+        p=setting(c,'profile',Profile().model_dump())
+        items=[j for j in items if j.get('score') is not None and j['score']>=x.threshold and not fit_warnings(j,p)]
         items.sort(key=lambda j:(-j['score'],j['id']))
         added=[]
         for j in items:

@@ -38,6 +38,7 @@ class Search(BaseModel):
     skills:list[str]=Field(default_factory=list,max_length=100)
     role:str=Field(default='',max_length=150)
     location:str=Field(default='',max_length=150)
+    technical_only:bool=False
 class Draft(BaseModel):
     name:str=Field(min_length=1,max_length=120)
     company:str=Field(min_length=1,max_length=150)
@@ -85,17 +86,68 @@ def fetch_board(board):
             jobs.append(item)
     return jobs
 
-def rank(job, skills, role, location):
+# Title evidence, not guessed eligibility. Generic seniority words do not establish a role match.
+GENERIC={'intern','internship','trainee','graduate','junior','associate','entry','level','fresher','new','grad','role','position','jobs','job','and','or','the','of','for','a','an'}
+TECHNICAL=r'\b(?:engineer(?:ing)?|developer|software|programmer|data scientist|data analyst|analytics engineer|machine learning|artificial intelligence|ai|ml|devops|sre|cloud|embedded|firmware|hardware|electrical|electronics|power systems?|renewable|robotics|automation|semiconductor|analog|digital design|vlsi|fpga|cybersecurity|security engineer|network engineer|technical support|qa|quality assurance|test engineer|research engineer|research scientist)\b'
+NONTECH=r'\b(?:compliance|investigations?|aml|kyc|fraud|accounting|sales|marketing|recruit(?:er|ment|ing)|customer success|human resources|legal|finance|financial|business development|operations associate|customer support|risk analyst)\b'
+FAMILIES={
+ 'software':r'\b(?:software|developer|programmer|full stack|frontend|front end|backend|back end|web development|swe)\b',
+ 'data':r'\b(?:data science|data scientist|data analytics|data analyst|data engineer|analytics engineer|business intelligence|bi analyst)\b',
+ 'ai':r'\b(?:machine learning|deep learning|artificial intelligence|ai|ml|nlp|computer vision|llm)\b',
+ 'electrical':r'\b(?:electrical|electronics|power systems?|power electronics|renewable energy|energy engineer|control systems?|instrumentation|electromechanical)\b',
+ 'embedded':r'\b(?:embedded|firmware|microcontroller|automotive electronics|ecu|robotics|iot|hardware)\b',
+ 'chip':r'\b(?:semiconductor|vlsi|asic|fpga|analog|mixed signal|digital design|rtl|silicon|ic design|characterization)\b',
+ 'cloud':r'\b(?:cloud|devops|sre|site reliability|platform engineer|infrastructure engineer|network engineer|systems engineer)\b',
+ 'security':r'\b(?:cybersecurity|cyber security|security engineer|security analyst|information security)\b',
+ 'test':r'\b(?:qa|quality assurance|test engineer|validation engineer|verification engineer|characterization)\b',
+}
+INDIAN_CITIES={'bangalore','bengaluru','mumbai','bombay','pune','hyderabad','chennai','delhi','new delhi','gurgaon','gurugram','noida','greater noida','lucknow','kolkata','ahmedabad','kochi','cochin','thiruvananthapuram','trivandrum','chandigarh','jaipur','indore','mysore','mysuru','navi mumbai'}
+CITY_ALIASES=[{'bangalore','bengaluru'},{'bombay','mumbai'},{'gurgaon','gurugram'},{'mysore','mysuru'},{'kochi','cochin'},{'trivandrum','thiruvananthapuram'},{'delhi','new delhi'}]
+def norm(value):return re.sub(r'\s+',' ',re.sub(r'[-_/]+',' ',str(value or '').casefold())).strip()
+def words(value):return set(re.findall(r'[a-z0-9]+(?:[+#]+)?',norm(value)))
+def phrase(value,text):return bool(re.search(r'(?<![a-z0-9])'+re.escape(value)+r'(?![a-z0-9])',text))
+def title_fit(title,role='',technical_only=False):
+    t=norm(title)
+    technical=bool(re.search(TECHNICAL,t))
+    conflict=bool(re.search(NONTECH,t))
+    # A clear engineering title can coexist with a business-domain modifier.
+    strong=bool(re.search(r'\b(?:engineer(?:ing)?|developer|scientist|programmer|architect)\b',t))
+    if technical_only and (not technical or (conflict and not strong)):
+        return False,0,'Not a clearly technical title'
+    if not role.strip():return True,0,'Technical title filter' if technical_only else 'No target title specified'
+    targets=[norm(x) for x in re.split(r'[,;|]',role) if norm(x)]
+    title_words=words(t)
+    for target in targets:
+        terms=words(target)-GENERIC
+        families={k for k,v in FAMILIES.items() if re.search(v,target)}
+        matched={k for k,v in FAMILIES.items() if re.search(v,t)}
+        if families:
+            if families&matched:return True,1,'Target role family: '+', '.join(sorted(families&matched))
+            continue
+        if not terms:
+            if technical_only and technical:return True,.5,'Broad early-career target; technical title'
+            if words(target)&title_words:return True,.5,'Broad title match'
+            continue
+        if terms<=title_words or phrase(target,t):return True,1,'Target title terms matched'
+        if terms=={'engineer'} and strong:return True,.8,'Engineering title'
+    return False,0,'Target role title/family not matched'
+def location_fit(location,target):
+    if not target.strip():return True
+    text=norm(location)
+    for option in [norm(s) for s in target.split(',') if s.strip()]:
+        aliases=next((group for group in CITY_ALIASES if option in group),{option})
+        if any(phrase(alias,text) for alias in aliases):return True
+        if option=='india' and any(phrase(city,text) for city in INDIAN_CITIES):return True
+    return False
+def rank(job, skills, role, location,technical_only=False):
     hay=job['title']+' '+job['description']; found=skills_in(hay); provided={s.casefold() for s in skills}
     matched=[s for s in found if s.casefold() in provided]; missing=[s for s in found if s.casefold() not in provided]
-    if location and not any(x.strip().casefold() in job['location'].casefold() for x in location.split(',') if x.strip()): return None
-    if role:
-        terms=re.findall(r'[\w+#.]+',role.casefold()); role_score=sum(t in job['title'].casefold() for t in terms)/max(1,len(terms))
-        if not role_score:return None
-    else: role_score=0
+    if not location_fit(job.get('location',''),location):return None
+    ok,role_score,reason=title_fit(job['title'],role,technical_only)
+    if not ok:return None
     coverage=len(matched)/len(found) if found else None
     score=round(100*(0.7*(coverage or 0)+0.3*role_score)) if role else (round(100*coverage) if coverage is not None else None)
-    return {**job,'score':score,'matched':matched,'missing':missing,'required_skill_mentions':found}
+    return {**job,'score':score,'matched':matched,'missing':missing,'required_skill_mentions':found,'title_match_reason':reason}
 
 @app.get('/')
 def home():return FileResponse(ROOT/'static'/'index.html')
@@ -120,7 +172,7 @@ def jobs(q:Search):
             except Exception as e: errors.append({'board':futures[f],'error':str(e)[:180]})
     ranked=[]
     for j in all_jobs.values():
-        item=rank(j,q.skills,q.role,q.location)
+        item=rank(j,q.skills,q.role,q.location,q.technical_only)
         if item and item['url'] not in seen:
             ranked.append(item); seen.add(item['url'])
     ranked.sort(key=lambda j:(j['score'] if j['score'] is not None else -1),reverse=True)
