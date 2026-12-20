@@ -35,9 +35,7 @@ def shortlist(x:Queue):
             if c.execute("INSERT OR IGNORE INTO applications(job_id,status,receipt,updated) VALUES(?,'Saved','',?)",(j['id'],now())).rowcount:added.append(j['id'])
         audit(c,'shortlist.prepared',str(len(added))+' jobs saved for review; no submission')
     return {'added':len(added),'job_ids':added,'submitted':0}
-@app.get('/api/workspace/hiring-contacts')
-def hiring_contacts(job_id:str):
-    j,_=fresh_job(job_id)
+def extract_hiring_contacts(j):
     text=j.get('description','')
     found={}
     for m in re.finditer(r'\b(?:careers|jobs|recruitment|recruiting|talentacquisition|talent-acquisition|hiring|hr)(?:[._-][a-z0-9]+)?@[a-z0-9.-]+\.[a-z]{2,24}\b',text,re.I):
@@ -48,4 +46,27 @@ def hiring_contacts(job_id:str):
         if re.search(r'\b(?:privacy|accommodation|accessibility|disability|fraud|security|support)\b',evidence,re.I):continue
         email=m.group(0).casefold()
         found[email]={'email':email,'company':j['company'],'source':j['url'],'evidence':evidence}
-    return {'contacts':list(found.values()),'note':'Review employer instructions and source before saving. No contact is inferred or emailed automatically.'}
+    return list(found.values())
+@app.get('/api/workspace/hiring-contacts')
+def hiring_contacts(job_id:str):
+    j,_=fresh_job(job_id)
+    return {'contacts':extract_hiring_contacts(j),'note':'Review employer instructions and source before saving. No contact is inferred or emailed automatically.'}
+
+@app.get('/api/workspace/contact-suggestions')
+def contact_suggestions():
+    """Propose role-based contacts from current high-scoring listings; no sending."""
+    with db() as c:
+        ids=set(setting(c,'latest_job_ids',[]))
+        jobs=[loads(r['data']) for r in c.execute('SELECT data FROM jobs') if loads(r['data'])['id'] in ids]
+        known={r['email'].casefold() for r in c.execute('SELECT email FROM contacts')}
+    jobs=[j for j in jobs if (j.get('score') or 0)>=50 and j.get('graduation_hint',{}).get('status')!='review']
+    jobs.sort(key=lambda j:(-j['score'],j['id']))
+    proposals=[]
+    for j in jobs[:30]:
+        for item in extract_hiring_contacts(j):
+            if item['email'] in known:continue
+            known.add(item['email'])
+            proposals.append({**item,'job_id':j['id'],'title':j['title']})
+            if len(proposals)>=20:break
+        if len(proposals)>=20:break
+    return {'contacts':proposals,'note':'Evidence from latest scan; revalidate specific listing before saving. No contact saved or message sent.'}
