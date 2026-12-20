@@ -75,3 +75,5 @@ Use Prepare review queue & drafts to save up to ten current matches and prepare 
 
 ## v0.7 official application preparation
 In Applications, choose Prepare official form. For Greenhouse, the documented read-only job endpoint returns the current public application fields, including required flags. Lever uses the current official form link. Candidate-supplied answers are formatted locally for copy/paste; they are neither saved nor submitted. No automated answers to screening, legal, or demographic questions. Employer-authorized API submission is not enabled because employer-issued credentials are required. See https://docs.greenhouse.io/job-board.
+
+Job scans show batch progress and last-responding boards. Recruiters can propose role-based hiring mailboxes from high-scoring current listings. The user rechecks the listing and confirms before saving each contact; no mail is sent by this action.

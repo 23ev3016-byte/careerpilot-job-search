@@ -16,6 +16,7 @@ ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
 LOCK=threading.Lock()
 SCAN_LOCK=threading.Lock()
+SCAN_PROGRESS={'running':False,'completed':0,'total':0}
 GOOGLE_LOCK=threading.RLock()
 STOP=threading.Event()
 TOKEN={}
@@ -187,10 +188,12 @@ def scan():
         if not p['boards']:fail(422,'Add at least one company board')
         # Preserve complete successful results from provider; do not mark jobs closed from truncated rankings.
         boards=list(dict.fromkeys(p['boards']))
+        SCAN_PROGRESS.update(running=True,completed=0,total=len(boards))
         result={'jobs':[],'fetched':0,'errors':[]}
         for start in range(0,len(boards),8):
             batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],limit=8000))
             result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
+            SCAN_PROGRESS['completed']=min(start+8,len(boards))
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
         eligible.sort(key=lambda j:j['score'] if j.get('score') is not None else -1,reverse=True)
@@ -200,7 +203,7 @@ def scan():
             put(c,'latest_job_ids',[j['id'] for j in items])
             for j in items:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
-            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
+            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
         if p.get('auto_prepare'):
             from workflow import prepare_review
@@ -209,7 +212,11 @@ def scan():
                 report['prepared']={'error':'Preparation failed; scan results remain saved'}
             with db() as c:put(c,'scan',report)
         return report
-    finally:SCAN_LOCK.release()
+    finally:
+        SCAN_PROGRESS['running']=False
+        SCAN_LOCK.release()
+@app.get('/api/workspace/scan-progress')
+def scan_progress():return dict(SCAN_PROGRESS)
 @app.post('/api/workspace/scan')
 def scan_endpoint():return scan()
 @app.post('/api/workspace/application')
