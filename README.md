@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.2 local agentic workspace
+# CareerPilot AI · v0.3 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -53,6 +53,10 @@ GitHub Actions executes tests. Provider and Google tests mock network responses;
 ## Limitations and security
 
 Local single-user prototype only: bind to loopback, don't deploy publicly. No multi-tenant authentication, hosted 24/7 worker, automatic form submission, scraping LinkedIn, automatic contact harvesting, LLM chatbot, salary negotiation, external interview invitations, or unattended bulk email. No claim of guaranteed job eligibility; role/skill/level/salary rules are heuristic and source evidence is shown. Current ATS boards must be supplied, and results are capped by the original discovery engine (top 100). Old results are last-seen, not verified active. Resume text isn't stored, but profile, jobs, contacts and drafts persist in data/workspace.sqlite3; protect local filesystem access. Deleting workspace data doesn't undo already sent email or calendar events. Google disconnect attempts token revocation. Users must independently confirm professional contact evidence, reply content and applications. Do not use sensitive or private contact details.
+
+## Agent Studio
+
+Starter company boards have source links and research date. Live availability is checked during scans. Create evidence-based tailored application packs, with optional local Ollama (install separately; model default qwen2.5:3b, set CAREERPILOT_OLLAMA_MODEL to override). Review all generated claims. Actual email application sending is supported only for freshly revalidated employer listings explicitly requesting applications by email, after individual approval of the exact message and PDF/DOCX attachment. Gmail send ID is recorded; employer acknowledgment is not implied. Recruiter reply drafts use verified incoming thread metadata and require approval. Google mailbox identity is bound to the local workspace. Universal web form auto-submission and fully autonomous sending remain unsupported.
 
 ## Next
 

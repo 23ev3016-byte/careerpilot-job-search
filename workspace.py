@@ -42,6 +42,7 @@ def db():
         CREATE TABLE IF NOT EXISTS contacts(email TEXT PRIMARY KEY,name TEXT NOT NULL,company TEXT NOT NULL,source TEXT NOT NULL,optout INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS outreach(id TEXT PRIMARY KEY,email TEXT NOT NULL REFERENCES contacts(email),job_id TEXT,subject TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL,status TEXT NOT NULL,created TEXT NOT NULL,sent TEXT,thread TEXT,message_id TEXT,parent TEXT UNIQUE,reply TEXT,provider_id TEXT);
         CREATE TABLE IF NOT EXISTS interviews(id TEXT PRIMARY KEY,title TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,status TEXT NOT NULL,provider_id TEXT,link TEXT);
+        CREATE TABLE IF NOT EXISTS email_applications(job_id TEXT PRIMARY KEY,recipient TEXT NOT NULL,status TEXT NOT NULL,created TEXT NOT NULL,provider_id TEXT);
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL);
         """)
         yield c; c.commit()
@@ -134,7 +135,7 @@ def state():
         out=[]
         for r in c.execute('SELECT * FROM outreach ORDER BY created DESC LIMIT 200'):
             j=dict(r);j['revision']=digest(j);out.append(j)
-        return {'profile':p,'jobs':js,'applications':[dict(r) for r in c.execute('SELECT * FROM applications ORDER BY updated DESC')],'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'profile':p,'jobs':js,'applications':[dict(r) for r in c.execute('SELECT * FROM applications ORDER BY updated DESC')],'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     for b in p.boards:
@@ -227,8 +228,15 @@ def google_callback(state:str='',code:str='',error:str=''):
         r=requests.post('https://oauth2.googleapis.com/token',data=dict(code=code,client_id=cid,client_secret=secret,redirect_uri=REDIRECT,grant_type='authorization_code',code_verifier=entry[1]),timeout=20);r.raise_for_status();t=r.json()
     except requests.RequestException:fail(502,'Google authorization exchange failed')
     if not set(SCOPES).issubset(set(t.get('scope','').split())):fail(403,'Required permissions not granted')
+    try:
+        identity=requests.get(GMAIL+'/profile',headers={'Authorization':'Bearer '+t['access_token']},timeout=15);identity.raise_for_status();account=identity.json()['emailAddress'].casefold()
+    except Exception:fail(502,'Could not verify mailbox identity')
+    with db() as c:
+        old=setting(c,'mailbox','')
+        if old and old!=account:fail(409,'Workspace is bound to a different mailbox. Clear workspace before switching accounts.')
+        put(c,'mailbox',account)
     with GOOGLE_LOCK:
-        TOKEN.clear();TOKEN.update(t,expires_at=time.time()+int(t.get('expires_in',3600)))
+        TOKEN.clear();TOKEN.update(t,account=account,expires_at=time.time()+int(t.get('expires_in',3600)))
     return RedirectResponse('/workspace')
 @app.post('/api/workspace/google/disconnect')
 def google_disconnect():
@@ -261,9 +269,12 @@ def send(i:str,a:Approval):
         r=c.execute('SELECT o.*,c.optout FROM outreach o JOIN contacts c ON o.email=c.email WHERE o.id=?',(i,)).fetchone()
         if not r or r['status']!='draft' or r['optout'] or a.revision!=digest(r):fail(409,'Draft changed, already sent, or recipient opted out')
         if c.execute("SELECT COUNT(*) n FROM outreach WHERE status IN ('sending','sent','replied','unknown') AND COALESCE(sent,created)>=?",((datetime.now(timezone.utc)-timedelta(days=1)).isoformat(),)).fetchone()['n']>=5:fail(429,'Five sends per rolling day maximum')
-        if c.execute("SELECT id FROM outreach WHERE email=? AND id<>? AND status IN ('sending','unknown','sent','replied') AND COALESCE(sent,created)>=?",(r['email'],i,(datetime.now(timezone.utc)-timedelta(days=7)).isoformat())).fetchone():fail(429,'At most one email per contact per week')
+        if r['kind']!='reply' and c.execute("SELECT id FROM outreach WHERE email=? AND id<>? AND status IN ('sending','unknown','sent','replied') AND COALESCE(sent,created)>=?",(r['email'],i,(datetime.now(timezone.utc)-timedelta(days=7)).isoformat())).fetchone():fail(429,'At most one unsolicited email per contact per week')
         msg=EmailMessage();msg['To']=r['email'];msg['Subject']=r['subject'];msg.set_content(r['body'])
         data={}
+        if r['kind']=='reply':
+            if not r['thread'] or not r['message_id']:fail(409,'Missing verified inbound reply metadata')
+            msg['In-Reply-To']=r['message_id'];msg['References']=r['message_id'];data['threadId']=r['thread']
         if r['parent']:
             parent=c.execute('SELECT * FROM outreach WHERE id=?',(r['parent'],)).fetchone()
             if not parent or parent['status']!='sent' or not parent['thread'] or not parent['message_id']:fail(409,'Parent email cannot be followed up safely')
@@ -290,7 +301,7 @@ def check_replies():
     with db() as c:rows=[dict(r) for r in c.execute("SELECT * FROM outreach WHERE status='sent' AND thread IS NOT NULL ORDER BY sent DESC LIMIT 50")]
     count=0;errors=0
     for r in rows:
-        try:t=google('GET',GMAIL+'/threads/'+quote(r['thread'],safe=''),params={'format':'metadata','metadataHeaders':['From','Subject','Date']})
+        try:t=google('GET',GMAIL+'/threads/'+quote(r['thread'],safe=''),params={'format':'metadata','metadataHeaders':['From','Subject','Date','Message-ID']})
         except Exception:errors+=1;continue
         for m in t.get('messages',[]):
             h={v['name'].lower():v['value'] for v in m.get('payload',{}).get('headers',[])}
@@ -299,7 +310,7 @@ def check_replies():
             except (KeyError,ValueError,TypeError,OverflowError):continue
             if date<=datetime.fromisoformat(r['sent']):continue
             with db() as c:
-                c.execute("UPDATE outreach SET status='replied',reply=? WHERE id=? AND status='sent'",(dumps({'from':h.get('from'),'subject':h.get('subject'),'date':date.isoformat()}),r['id']))
+                c.execute("UPDATE outreach SET status='replied',reply=? WHERE id=? AND status='sent'",(dumps({'from':h.get('from'),'subject':h.get('subject'),'date':date.isoformat(),'id':m.get('id'),'message_id':h.get('message-id')}),r['id']))
                 c.execute("UPDATE outreach SET status='cancelled' WHERE parent=? AND status='draft'",(r['id'],))
                 c.execute("UPDATE applications SET status='Recruiter replied',updated=? WHERE job_id=? AND status IN ('Saved','Approved for application','Applied')",(now(),r['job_id']))
                 audit(c,'outreach.reply',r['id'])
@@ -336,7 +347,7 @@ def interview(x:Interview):
 def clear(a:Approval):
     if not a.confirm:fail(422,'Confirm deletion')
     with db() as c:
-        for table in ('outreach','contacts','applications','jobs','interviews','audit','settings'):c.execute('DELETE FROM '+table)
+        for table in ('outreach','contacts','applications','email_applications','jobs','interviews','audit','settings'):c.execute('DELETE FROM '+table)
     google_disconnect();return {'ok':True}
 def worker():
     while not STOP.wait(60):
@@ -358,3 +369,5 @@ def start():
     STOP.clear();threading.Thread(target=worker,name='careerpilot-worker',daemon=True).start()
 @app.on_event('shutdown')
 def shutdown():STOP.set()
+
+import advanced  # register advanced routes
