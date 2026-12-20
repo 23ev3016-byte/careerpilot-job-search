@@ -84,3 +84,41 @@ def readiness():
     with ThreadPoolExecutor(max_workers=3) as pool:
         items=list(pool.map(check_route,jobs))
     return {'items':items,'submitted':0,'note':'Checks up to eight recent saved applications; employer screening and actual submission remain unverified.'}
+
+class DismissMismatch(BaseModel):
+    job_ids:list[str]=Field(default_factory=list,max_length=30)
+    confirm:bool=False
+
+def pending_mismatches(c):
+    p=w.setting(c,'profile',w.Profile().model_dump())
+    rows=c.execute("""SELECT j.data FROM jobs j JOIN applications a ON a.job_id=j.id
+        LEFT JOIN email_applications e ON e.job_id=j.id
+        WHERE a.status IN ('Saved','Approved for application') AND e.job_id IS NULL AND a.receipt=''
+        ORDER BY a.updated DESC""").fetchall()
+    items=[]
+    for row in rows:
+        job=w.loads(row['data'])
+        warnings=w.fit_warnings(job,p)
+        if warnings:items.append({'job_id':job['id'],'title':job['title'],'company':job['company'],'warnings':warnings})
+        if len(items)>=30:break
+    return items
+
+@w.app.get('/api/workspace/queue-fit-review')
+def queue_fit_review():
+    with w.db() as c:items=pending_mismatches(c)
+    return {'items':items,'note':'Current preference conflicts in unsubmitted saved jobs only. No records have been changed.'}
+
+@w.app.post('/api/workspace/dismiss-mismatches')
+def dismiss_mismatches(x:DismissMismatch):
+    if not x.confirm or not x.job_ids:w.fail(422,'Review selected jobs and explicitly confirm')
+    with w.LOCK,w.db() as c:
+        current={item['job_id'] for item in pending_mismatches(c)}
+        requested=set(x.job_ids)
+        if not requested<=current:w.fail(409,'Queue or preferences changed; review the current list again')
+        for job_id in sorted(requested):
+            c.execute("UPDATE applications SET status='Not a fit',updated=? WHERE job_id=? AND status IN ('Saved','Approved for application') AND receipt=''",(w.now(),job_id))
+            w.audit(c,'application.fit.dismissed',job_id)
+        # Cancel only unsent introduction drafts for these dismissed jobs.
+        for job_id in sorted(requested):
+            c.execute("UPDATE outreach SET status='cancelled' WHERE job_id=? AND status='draft' AND kind='introduction'",(job_id,))
+        return {'dismissed':len(requested),'submitted':0,'note':'Unsubmitted mismatches marked Not a fit; history retained. No external action.'}

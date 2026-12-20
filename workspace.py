@@ -25,7 +25,7 @@ SCOPES=['https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com
 REDIRECT=os.environ.get('CAREERPILOT_GOOGLE_REDIRECT','http://127.0.0.1:8000/api/workspace/google/callback')
 GMAIL='https://gmail.googleapis.com/gmail/v1/users/me'
 CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events'
-STATUS=['Saved','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn']
+STATUS=['Saved','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn','Not a fit']
 def now(): return datetime.now(timezone.utc).isoformat()
 def fail(code,message): raise HTTPException(code,message)
 def dumps(x): return json.dumps(x,ensure_ascii=False)

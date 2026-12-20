@@ -118,3 +118,5 @@ Technical-only title filtering defaults on in the personal workspace (toggle off
 
 ### Company-wide recruiter discovery
 Recruiters → Research matched company career boards checks up to six current high-scoring companies via their public ATS feeds. Only role-based addresses accompanied by an explicit general hiring inquiry invitation are proposed. Contact research provides official public board links and a manual web-search handoff. It does not crawl arbitrary company sites, guess personal email addresses, or contact recruiters automatically. Other jobs' role-specific application instructions are not treated as permission for unrelated outreach.
+
+Applications → Review unsuitable saved jobs displays current preference conflicts and allows explicit selection to mark only unsubmitted, receipt-free saved jobs `Not a fit`. Historical records remain and unsent introduction drafts are cancelled. Applied or attempted jobs are excluded. This is a local state change only.
