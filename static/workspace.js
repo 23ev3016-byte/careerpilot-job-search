@@ -47,7 +47,7 @@ $('shortlist').onclick=()=>perform(async()=>{const r=await api('/shortlist','POS
 
 $('prepareReview').onclick=()=>perform(async()=>{const r=await api('/prepare-review','POST',{});$('queueResult').textContent=r.saved+' jobs saved · '+r.drafts+' review drafts · nothing sent or submitted.'});
 $('restoreGoogle').onclick=()=>perform(()=>api('/google/restore','POST',{confirm:true}));
-$('forgetGoogle').onclick=()=>perform(async()=>{if(confirm('Remove remembered Google credential from this Windows user?'))await api('/google/forget','POST',{confirm:true})});
+$('forgetGoogle').onclick=()=>perform(async()=>{if(confirm('Remove the remembered Google credential from this workspace?'))await api('/google/forget','POST',{confirm:true})});
 
 let formJob='';
 async function openForm(id){

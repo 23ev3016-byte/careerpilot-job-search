@@ -55,7 +55,7 @@ def restore_google(a:w.Approval):
     cid,secret=w.config()
     with w.GOOGLE_LOCK:
         try:saved=vault.load_token(w.DB)
-        except Exception:w.fail(409,'Secure Windows credential storage unavailable')
+        except Exception:w.fail(409,'Secure credential storage unavailable')
         if not saved or saved.get('client_id')!=cid:w.fail(409,'No remembered connection for this OAuth client; reconnect')
         with w.db() as c:expected=w.setting(c,'mailbox','')
         if not expected or expected!=saved.get('account'):w.fail(409,'Remembered mailbox does not match workspace')
@@ -76,7 +76,7 @@ def restore_google(a:w.Approval):
 def forget_google(a:w.Approval):
     if not a.confirm:w.fail(422,'Explicit approval required')
     try:vault.forget_token(w.DB)
-    except Exception:w.fail(409,'Could not remove secure saved connection; check Windows Credential Manager')
+    except Exception:w.fail(409,'Could not remove secure saved connection; check the configured credential vault')
     return {'ok':True}
 
 def check_application_replies():

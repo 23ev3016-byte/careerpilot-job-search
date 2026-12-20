@@ -442,6 +442,14 @@ def clear(a:Approval):
         for table in ('outreach','contacts','applications','email_applications','jobs','interviews','audit','settings'):c.execute('DELETE FROM '+table)
     google_disconnect();return {'ok':True}
 def worker():
+    # Only restore a previously consented refresh token in explicitly opted-in private-server mode.
+    if os.environ.get('CAREERPILOT_AUTO_RESTORE')=='1' and os.environ.get('CAREERPILOT_VAULT_KEY_FILE'):
+        try:
+            from vault import load_token
+            from workflow import restore_google
+            if load_token(DB):restore_google(Approval(confirm=True))
+        except Exception:
+            with db() as c:audit(c,'google.restore.unavailable','Reconnect Google manually if needed')
     while not STOP.wait(60):
         try:
             with db() as c:p=setting(c,'profile',Profile().model_dump());s=setting(c,'scan',{})
