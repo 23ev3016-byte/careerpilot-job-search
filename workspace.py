@@ -150,6 +150,13 @@ async def local_guard(request:Request,call_next):
     # This is a desktop-style local service, not a public multi-tenant deployment.
     if request.url.hostname not in ('127.0.0.1','localhost','testserver'):
         return JSONResponse({'detail':'Local workspace only'},403)
+    auth_file=os.environ.get('CAREERPILOT_AUTH_FILE')
+    if auth_file and request.url.path!='/api/health':
+        from private_auth import check_header
+        from starlette.concurrency import run_in_threadpool
+        allowed=await run_in_threadpool(check_header,request.headers.get('authorization',''),auth_file)
+        if not allowed:
+            return JSONResponse({'detail':'Private instance authentication required'},401,headers={'WWW-Authenticate':'Basic realm="CareerPilot private instance", charset="UTF-8"','Cache-Control':'no-store'})
     if request.url.path.startswith('/api/workspace') and request.method not in ('GET','HEAD','OPTIONS'):
         origin=request.headers.get('origin')
         if request.headers.get('x-careerpilot')!='local' or (origin and origin!=str(request.base_url).rstrip('/')):
@@ -158,6 +165,8 @@ async def local_guard(request:Request,call_next):
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['Referrer-Policy']='no-referrer'
     response.headers['X-Frame-Options']='DENY'
+    response.headers['Permissions-Policy']='camera=(), geolocation=(), microphone=(self)'
+    response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     if request.url.path.startswith('/api/workspace'):response.headers['Cache-Control']='no-store'
     return response
 @app.get('/workspace')
