@@ -52,7 +52,7 @@ $('forgetGoogle').onclick=()=>perform(async()=>{if(confirm('Remove the remembere
 let formJob='',formTarget='';
 async function openForm(id){
  formJob='';formTarget='';$('formAssist').hidden=false;$('formRequirements').textContent='Checking the official listing…';$('preparedAnswers').value='';
- for(const id of ['answerEmail','answerPhone','answerPortfolio','answerAvailability','answerExperience','answerEducation','answerCover'])$(id).value='';
+ for(const id of ['answerFirst','answerLast','answerEmail','answerPhone','answerPortfolio','answerAvailability','answerExperience','answerEducation','answerCover'])$(id).value='';
  $('answerName').value=state.profile.name||'';
  const info=await api('/form-checklist?job_id='+encodeURIComponent(id));
  formJob=id;formTarget=info.url;const root=$('formRequirements');root.replaceChildren(el('h4',info.title),el('p',info.mode),link('Open current official form',info.url),el('p',info.note));
@@ -112,6 +112,6 @@ function renderPortalLinks(p){
  const role=encodeURIComponent(p.role||'Graduate Engineer'),loc=encodeURIComponent(p.location||'India');
  for(const [label,url] of [['LinkedIn Jobs','https://www.linkedin.com/jobs/search/?keywords='+role+'&location='+loc],['Indeed','https://in.indeed.com/jobs?q='+role+'&l='+loc],['Naukri','https://www.naukri.com/']])root.append(link(label,url));
 }
-$('copyFormAssist').onclick=async()=>{try{if(!formJob||!formTarget)throw Error('Prepare a current official form first');const full=$('answerName').value.trim();const data={target_url:formTarget,full_name:full,email:$('answerEmail').value.trim(),phone:$('answerPhone').value.trim(),portfolio:$('answerPortfolio').value.trim()};await navigator.clipboard.writeText(JSON.stringify(data));notice('Standard fields copied. Paste into the optional CareerPilot extension on the matching official form. Clear clipboard afterward.')}catch(e){notice(e.message)}};
+$('copyFormAssist').onclick=async()=>{try{if(!formJob||!formTarget)throw Error('Prepare a current official form first');const full=$('answerName').value.trim();const data={target_url:formTarget,full_name:full,first_name:$('answerFirst').value.trim(),last_name:$('answerLast').value.trim(),email:$('answerEmail').value.trim(),phone:$('answerPhone').value.trim(),portfolio:$('answerPortfolio').value.trim()};await navigator.clipboard.writeText(JSON.stringify(data));notice('Standard fields copied. Paste into the optional CareerPilot extension on the matching official form. Clear clipboard afterward.')}catch(e){notice(e.message)}};
 
 $('rankEvidence').onclick=async()=>{const b=$('rankEvidence'),root=$('rankEvidenceResult');try{const job=$('advancedJob').value,file=$('evidenceResume').files[0];if(!job||!file)throw Error('Select a job and resume');b.disabled=true;root.textContent='Ranking original evidence…';const form=new FormData();form.append('job_id',job);form.append('resume',file);const response=await fetch('/api/workspace/local-evidence-rank',{method:'POST',headers:{'X-CareerPilot':'local'},body:form});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Evidence ranking failed');root.replaceChildren(el('h4',data.mode),el('p',data.note));for(const line of data.items)root.append(el('p',line))}catch(e){root.textContent=e.message}finally{b.disabled=false}};

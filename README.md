@@ -104,3 +104,5 @@ See [zero-cost alternatives](deploy/ZERO_COST.md) for optional browser-assisted 
 
 ## v1.4 local AI evidence selection
 Optional local Ollama ranks original evidence lines by returning only validated unique indices; invalid or unavailable responses fall back to deterministic keyword relevance. No generated experience or new resume claims enter the result. The app uses a loopback-only model endpoint with proxy bypass and no redirects. Install a local model separately if desired; use the deterministic fallback without a model.
+
+Browser assistant supports explicitly supplied given/family names (no name guessing), skips prefilled fields, and binds query-based Greenhouse identifiers to the copied official listing. Node tests simulate form field selection, preview, no overwrite and target mismatch. The extension never submits.
