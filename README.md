@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.4 local agentic workspace
+# CareerPilot AI · v0.5 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -66,3 +66,6 @@ References: [Google OAuth](https://developers.google.com/identity/protocols/oaut
 
 ### Alternate local port
 For port 8001, set `$env:CAREERPILOT_GOOGLE_REDIRECT = "http://127.0.0.1:8001/api/workspace/google/callback"` before starting the server and register exactly that redirect URI in Google Cloud. Existing database data is preserved when pulling updates. Re-scan after updating.
+
+## v0.5 discovery and shortlist
+Expanded board identifiers are unverified seeds; up to 120 may be selected, scanned in batches of eight. Candidate settings include optional experience, graduation cohort hints (not verified eligibility) and minimum skill score. Early-career mode combines internships and entry roles. Shortlisting saves jobs for review, never submits them. Hiring contacts are role-based mailboxes found in fresh official job listing text. Review evidence before contact. Google tokens remain session-only.

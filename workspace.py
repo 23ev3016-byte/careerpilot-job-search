@@ -58,9 +58,12 @@ class Profile(BaseModel):
     skills:list[str]=Field(default_factory=list,max_length=100)
     role:str=Field(default='',max_length=150)
     location:str=Field(default='',max_length=150)
-    boards:list[str]=Field(default_factory=list,max_length=8)
+    boards:list[str]=Field(default_factory=list,max_length=120)
+    experience_years:int|None=Field(default=None,ge=0,le=50)
+    graduation_year:int|None=Field(default=None,ge=1950,le=2100)
+    minimum_match:int=Field(default=0,ge=0,le=95)
     min_monthly_inr:int=Field(default=0,ge=0,le=10000000)
-    level:str=Field(default='any',pattern='^(any|intern|entry)$')
+    level:str=Field(default='any',pattern='^(any|intern|entry|early)$')
     scheduled:bool=False
     interval_hours:int=Field(default=6,ge=1,le=168)
     evidence:str=Field(default='',max_length=3000)
@@ -119,7 +122,16 @@ def enrich(j,p):
     years=j['experience_minimum']
     if j['level_hint']=='unknown' and years is not None and years>=2:j['level_hint']='experienced'
     if p['min_monthly_inr'] and (not j['salary'] or j['salary']['min']<p['min_monthly_inr']):return None
-    if p['level']!='any' and (j['level_hint']!=p['level'] or (years is not None and years>=2)):return None
+    desired=p['level']
+    actual=j['level_hint']
+    if desired=='early':
+        if actual not in ('entry','intern'):return None
+    elif desired!='any' and actual!=desired:return None
+    candidate_years=p.get('experience_years')
+    if candidate_years is not None and years is not None and years>candidate_years:return None
+    if candidate_years is None and desired!='any' and years is not None and years>=2:return None
+    from discovery import graduation_hint
+    j['graduation_hint']=graduation_hint(j.get('description',''),p.get('graduation_year'))
     # A single matching keyword cannot justify a perfect score; cap sparse evidence.
     n=len(j.get('matched',[]))+len(j.get('missing',[]))
     score=j.get('score')
@@ -128,6 +140,7 @@ def enrich(j,p):
         if j['level_hint']=='unknown':cap=min(cap,80)
         if j['level_hint']=='experienced' and p['level']=='any':cap=min(cap,65)
         j['score']=min(score,cap)
+    if p.get('minimum_match',0) and (j.get('score') is None or j['score']<p['minimum_match']):return None
     return j
 @app.middleware('http')
 async def local_guard(request:Request,call_next):
@@ -149,7 +162,7 @@ def workspace():return FileResponse(ROOT/'static'/'workspace.html')
 @app.get('/api/workspace')
 def state():
     with db() as c:
-        p=setting(c,'profile',Profile().model_dump())
+        p=Profile.model_validate(setting(c,'profile',{})).model_dump()
         js=[]
         for r in c.execute('SELECT data,seen,active FROM jobs ORDER BY seen DESC'):
             j=loads(r['data']);j.update(seen=r['seen'],active=bool(r['active']));js.append(j)
@@ -169,19 +182,24 @@ def profile(p:Profile):
 def scan():
     if not SCAN_LOCK.acquire(False):fail(409,'Scan already running')
     try:
-        with db() as c:p=setting(c,'profile',Profile().model_dump())
+        with db() as c:p=Profile.model_validate(setting(c,'profile',{})).model_dump()
         if not p['boards']:fail(422,'Add at least one company board')
         # Preserve complete successful results from provider; do not mark jobs closed from truncated rankings.
-        result=search_jobs(Search(boards=p['boards'],skills=p['skills'],role=p['role'],location=p['location'],limit=8000))
+        boards=list(dict.fromkeys(p['boards']))
+        result={'jobs':[],'fetched':0,'errors':[]}
+        for start in range(0,len(boards),8):
+            batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],limit=8000))
+            result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
+        result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
         eligible.sort(key=lambda j:j['score'] if j.get('score') is not None else -1,reverse=True)
         items=eligible[:100]
         with db() as c:
-            if setting(c,'profile',Profile().model_dump())!=p:fail(409,'Settings changed during scan; run again')
+            if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')
             put(c,'latest_job_ids',[j['id'] for j in items])
             for j in items:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
-            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'errors':result['errors'],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
+            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
         return report
     finally:SCAN_LOCK.release()
@@ -443,3 +461,4 @@ def google_self_test(a:Approval):
 
 
 import advanced  # register advanced routes
+import discovery  # register discovery and shortlist routes
