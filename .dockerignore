@@ -1,0 +1,11 @@
+.git
+.venv
+.env*
+secrets
+*.sqlite3*
+*.oauth.enc
+data
+__pycache__
+.pytest_cache
+client_secret*.json
+token*.json

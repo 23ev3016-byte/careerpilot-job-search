@@ -1,0 +1,28 @@
+services:
+  careerpilot:
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    ports:
+      - "127.0.0.1:8001:8001"
+    env_file:
+      - .env.cloud
+    environment:
+      CAREERPILOT_DB: /data/workspace.sqlite3
+      CAREERPILOT_GOOGLE_REDIRECT: http://127.0.0.1:8001/api/workspace/google/callback
+      CAREERPILOT_VAULT_KEY_FILE: /run/careerpilot/vault.key
+    volumes:
+      - careerpilot_data:/data
+      - ./secrets/vault.key:/run/careerpilot/vault.key:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+volumes:
+  careerpilot_data:
