@@ -10,7 +10,7 @@ function link(text,url){const a=el('a',text);try{const u=new URL(url);if(u.proto
 function card(){const d=el('article');d.className='job';return d}
 function tab(id){current=id;document.querySelectorAll('.panel').forEach(x=>x.hidden=x.id!==id);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.id===id))}
 for(const [id,label] of Object.entries({home:'Today',profile:'Candidate',discover:'Discover',applications:'Applications',contacts:'Recruiters',outreach:'Outreach',interviews:'Interviews',analytics:'Analytics'})){const b=el('button',label);b.dataset.id=id;b.onclick=()=>{tab(id);if(id==='home')loadActions().catch(e=>notice(e.message))};$('nav').append(b)}
-function hydrate(){const p=state.profile;for(const k of ['name','role','location','evidence','level'])$(k).value=p[k];$('skills').value=p.skills.join(', ');$('boards').value=p.boards.join('\n');$('salary').value=p.min_monthly_inr;$('interval').value=p.interval_hours;$('scheduled').checked=p.scheduled;$('experienceYears').value=p.experience_years??'';$('graduationYear').value=p.graduation_year??'';$('minimumMatch').value=p.minimum_match??0;$('autoPrepare').checked=!!p.auto_prepare}
+function hydrate(){const p=state.profile;renderPortalLinks(p);for(const k of ['name','role','location','evidence','level'])$(k).value=p[k];$('skills').value=p.skills.join(', ');$('boards').value=p.boards.join('\n');$('salary').value=p.min_monthly_inr;$('interval').value=p.interval_hours;$('scheduled').checked=p.scheduled;$('experienceYears').value=p.experience_years??'';$('graduationYear').value=p.graduation_year??'';$('minimumMatch').value=p.minimum_match??0;$('autoPrepare').checked=!!p.auto_prepare}
 function options(id,items,placeholder){const node=$(id),old=node.value;node.replaceChildren();const empty=el('option',placeholder);empty.value='';node.append(empty);for(const [v,t] of items){const o=el('option',t);o.value=v;node.append(o)}if(items.some(x=>x[0]===old))node.value=old}
 const appStatus=['Saved','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn'];
 function render(){
@@ -49,13 +49,13 @@ $('prepareReview').onclick=()=>perform(async()=>{const r=await api('/prepare-rev
 $('restoreGoogle').onclick=()=>perform(()=>api('/google/restore','POST',{confirm:true}));
 $('forgetGoogle').onclick=()=>perform(async()=>{if(confirm('Remove the remembered Google credential from this workspace?'))await api('/google/forget','POST',{confirm:true})});
 
-let formJob='';
+let formJob='',formTarget='';
 async function openForm(id){
- formJob='';$('formAssist').hidden=false;$('formRequirements').textContent='Checking the official listing…';$('preparedAnswers').value='';
+ formJob='';formTarget='';$('formAssist').hidden=false;$('formRequirements').textContent='Checking the official listing…';$('preparedAnswers').value='';
  for(const id of ['answerEmail','answerPhone','answerPortfolio','answerAvailability','answerExperience','answerEducation','answerCover'])$(id).value='';
  $('answerName').value=state.profile.name||'';
  const info=await api('/form-checklist?job_id='+encodeURIComponent(id));
- formJob=id;const root=$('formRequirements');root.replaceChildren(el('h4',info.title),el('p',info.mode),link('Open current official form',info.url),el('p',info.note));
+ formJob=id;formTarget=info.url;const root=$('formRequirements');root.replaceChildren(el('h4',info.title),el('p',info.mode),link('Open current official form',info.url),el('p',info.note));
  for(const q of info.questions)root.append(el('p',(q.required?'Required: ':'Optional: ')+q.label+' ('+q.fields.map(f=>f.type).join(', ')+')'));
  $('formAssist').scrollIntoView({behavior:'smooth'});
 }
@@ -106,3 +106,10 @@ $('calendarCleanup').onclick=async()=>{if(!confirm('Remove only the pending Care
 
 $('downloadResume').onclick=async()=>{const button=$('downloadResume');try{const job=$('advancedJob').value,file=$('evidenceResume').files[0];if(!job||!file)throw Error('Select a job and resume');button.disabled=true;const form=new FormData();form.append('job_id',job);form.append('resume',file);const response=await fetch('/api/workspace/resume-docx',{method:'POST',headers:{'X-CareerPilot':'local'},body:form});if(!response.ok){const data=await response.json();throw Error(typeof data.detail==='string'?data.detail:'Document generation failed')}const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download='CareerPilot-resume-draft.docx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Draft downloaded. Verify extracted text and formatting before applying.')}catch(e){notice(e.message)}finally{button.disabled=false}};
 $('runCycle').onclick=async()=>{const b=$('runCycle'),result=$('cycleResult');b.disabled=true;result.textContent='Scanning and preparing review queue…';const timer=setInterval(async()=>{try{const p=await api('/scan-progress');if(p.running)result.textContent=p.completed+' / '+p.total+' boards processed'}catch{}},1000);try{const data=await api('/run-review-cycle','POST',{});await refresh();await loadActions();const p=data.prepared||{};result.textContent=data.note+' '+(p.error||((p.saved||0)+' jobs saved · '+(p.drafts||0)+' drafts prepared.'))}catch(e){result.textContent=e.message}finally{clearInterval(timer);b.disabled=false}};
+
+function renderPortalLinks(p){
+ const root=$('portalLinks');root.replaceChildren();
+ const role=encodeURIComponent(p.role||'Graduate Engineer'),loc=encodeURIComponent(p.location||'India');
+ for(const [label,url] of [['LinkedIn Jobs','https://www.linkedin.com/jobs/search/?keywords='+role+'&location='+loc],['Indeed','https://in.indeed.com/jobs?q='+role+'&l='+loc],['Naukri','https://www.naukri.com/']])root.append(link(label,url));
+}
+$('copyFormAssist').onclick=async()=>{try{if(!formJob||!formTarget)throw Error('Prepare a current official form first');const full=$('answerName').value.trim();const data={target_url:formTarget,full_name:full,email:$('answerEmail').value.trim(),phone:$('answerPhone').value.trim(),portfolio:$('answerPortfolio').value.trim()};await navigator.clipboard.writeText(JSON.stringify(data));notice('Standard fields copied. Paste into the optional CareerPilot extension on the matching official form. Clear clipboard afterward.')}catch(e){notice(e.message)}};

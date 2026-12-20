@@ -98,3 +98,6 @@ Interviews → Test Calendar connection creates, verifies and removes one privat
 
 ## v1.2 zero-additional-API-cost workflow
 Today → Scan & prepare today’s review queue combines live public board discovery with review-only preparation. Agent Studio → Download tailored DOCX draft reformats the extracted original resume text in order and bolds relevant skill keywords. No new candidate facts, external document service, paid model or external submission is used. Extracted PDF text and document layout may need manual correction. Local operation requires your machine to remain on for scheduled scans; private cloud deployment is not activated. GitHub Actions usage is subject to your account's included minutes and spending settings.
+
+## v1.3 zero-cost application assistance
+See [zero-cost alternatives](deploy/ZERO_COST.md) for optional browser-assisted contact field filling, manual job portal handoffs, separate Windows installations and private self-hosting. No paid service or public deployment is activated. Run `node browser-assistant/test.js` and `python -m pytest -q` locally for validation.

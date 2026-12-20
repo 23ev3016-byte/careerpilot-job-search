@@ -1,1 +1,22 @@
 :root{background:#edf0ee;color:#192c29}main{max-width:1380px;padding:32px 4vw}header{border-bottom:1px solid #cbd8d2;padding-bottom:20px}header h1{font-size:clamp(32px,4vw,54px)}nav{position:sticky;top:0;background:#edf0ee;padding:12px 0;z-index:2;border-bottom:1px solid #ccd8d1}nav button{border:1px solid #d4dfd8;border-radius:7px;background:#f8faf7}nav button.active{background:#183b32}.stats article{border-top:3px solid #799b85;box-shadow:0 4px 16px #233b3010}.panel{box-shadow:0 5px 20px #263e3010}.job{background:#fafcf9;border:1px solid #dce5dc;border-radius:12px;padding:17px;margin:12px 0}.job p{line-height:1.55}.job a{font-weight:650}.actions{align-items:center;margin:10px 0}#notice:not(:empty){padding:10px 14px;background:#f8faf7;border-left:3px solid #527c67;border-radius:4px}#scanreport{background:#f0f4f0;padding:12px;border-radius:7px}button:disabled{opacity:.5;cursor:not-allowed}input:focus,textarea:focus,select:focus{outline:2px solid #72947d;outline-offset:1px}#queueResult,#replySignals,#selfTestResult{color:#245b42}footer{padding:10px 0}@media(max-width:700px){nav{position:static}main{padding:15px}}
+/* v1.3: clearer navigation and application work surfaces. */
+:root{color-scheme:light;background:#eef2f7;color:#1c293d}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1440px;padding:28px clamp(14px,3vw,48px)}
+header{border-bottom-color:#d1dae6}
+header h1{letter-spacing:-.035em;color:#182943}
+nav{background:#eef2f7;border-bottom-color:#cdd8e6;gap:8px}
+nav button{background:white;border-color:#d7e0ea;color:#334760;font-weight:650}
+nav button.active{background:#233d64;color:white}
+.panel{border:1px solid #dbe3ec;border-radius:14px;padding:clamp(16px,2.5vw,32px);background:white}
+.panel h2{letter-spacing:-.025em;color:#1c3456}
+.panel h3{margin-top:1.5rem;color:#274565}
+.job{background:#f8fafd;border-color:#dfe6ef;box-shadow:none}
+.stats article{border-top-color:#547fae;background:#fff}
+button.primary{background:#284b78;color:white}
+button.secondary{background:#e8eff8;color:#234269}
+#portalLinks a{display:inline-block;border:1px solid #cdd9e9;padding:8px 12px;border-radius:7px;background:#f8fafd}
+#formAssist{margin-top:22px;border-top:2px solid #d6e0ef;padding-top:14px}
+#scanreport{background:#eff3f8}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #8fb4df;outline-offset:2px}
+@media(max-width:700px){.panel{padding:14px}nav button{flex:1 1 auto}main{padding:12px}}

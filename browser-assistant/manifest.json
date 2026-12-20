@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "CareerPilot Form Assistant",
+  "version": "1.0.0",
+  "description": "User-initiated fill of standard contact fields on supported official ATS forms. Never submits.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
