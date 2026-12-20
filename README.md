@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.8 local agentic workspace
+# CareerPilot AI · v1.0 personal workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -83,3 +83,6 @@ On Windows the existing vault is unchanged. On a private Linux server, install r
 
 ## v0.8 private deployment and application readiness
 Applications → Check application readiness checks up to eight recent saved/approved jobs that have not been attempted via email. It fetches current public employer listings, identifies explicitly stated email routes or official web forms, and never submits or sends anything. Private VM deployment files and a container CI check are included; see deploy/PRIVATE_SERVER.md. No public SaaS or multi-user authentication is claimed.
+
+## v1.0 personal workspace
+Today summarizes review actions from the local database, including uncertain sends, drafts, applications and upcoming interviews. Interview preparation generates practice questions from actual saved job skill mentions and user-supplied evidence, with a study schedule and STAR guidance. This is a deterministic practice assistant, not an employer question bank. The v1.0 personal scope is local or privately hosted on a dedicated VM, with review-first application and communication workflows. It does not claim public multi-user hosting, guaranteed eligibility or universal automatic application submission.
