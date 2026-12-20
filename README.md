@@ -1,48 +1,61 @@
-# CareerPilot AI · MVP v0.1
+# CareerPilot AI · v0.2 local agentic workspace
 
-A local career workspace for **Manas** (`23ev3016-byte`). Working name; trademark/domain availability not checked.
+Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
-## Run locally
+## Run on Windows
 
-Requires Python 3.10+. Clone this private repository while authenticated.
+Open PowerShell in the cloned repository:
 
-```sh
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn workspace:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000.
+Open **http://127.0.0.1:8000/workspace**. On macOS/Linux use `python3 -m venv .venv` and `.venv/bin/python` in place of the Windows Python path. Keep the local server open for scheduled scans. The legacy dashboard is at /.
 
-## Implemented
+## What is implemented
 
-- PDF/DOCX/TXT resume parsing and editable dictionary-based skill detection (not an LLM).
-- Live public Greenhouse and Lever board API integrations; employer board identifiers must be supplied. Errors are visible; no fabricated listings. Example boards may be unavailable.
-- Explainable heuristic matching, role/location filtering, official application links.
-- Manual application tracking in browser localStorage, JSON export and deletion.
-- Introduction and follow-up drafts using user-provided evidence; no automatic sending or submission.
+- PDF/DOCX/TXT skill extraction, editable preferences and evidence.
+- Public Greenhouse/Lever board discovery, skill scoring, role/location filters, conservative INR salary evidence and level hints.
+- SQLite persistence, last-seen job list, company counts, application approval/manual official form handoff, submission receipt and status tracking.
+- Recruiter directory with user-entered professional source URL, opt-out, reviewable individualized outreach drafts.
+- Google OAuth (explicitly configured by the user), individually approved Gmail send with revision checks, daily/per-contact limits, uncertain-send retry protection; thread reply detection and one reviewable follow-up after seven days.
+- Google Calendar creation with explicit approval, audit activity, response metrics and local export/deletion.
+- Opt-in background worker: job scans at chosen cadence and hourly reply checks when Google is connected. It never sends email or submits applications on its own.
 
-## Tests
+## Optional Google integration
+
+Create a Google Cloud project owned by you. Enable Gmail API and Calendar API; configure the OAuth consent screen (add your own Google account as a test user if required); create a **Web application** OAuth client with authorized redirect URI exactly:
+
+`http://127.0.0.1:8000/api/workspace/google/callback`
+
+Set the client ID and secret in the local shell only:
+
+```powershell
+$env:GOOGLE_CLIENT_ID = "your-client-id"
+$env:GOOGLE_CLIENT_SECRET = "your-client-secret"
+```
+
+Restart the server, then use Outreach → Connect my Google account. Never commit credentials. OAuth tokens are held in process memory; reconnect after restart. OAuth state expires after 10 minutes, uses PKCE, and requests Gmail read/send and Calendar events scopes. Consent and Google policy/verification requirements apply. The chat's connected Google accounts are not used.
+
+## Testing
 
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
+node --check static/app.js
+node --check static/workspace.js
 ```
 
-Provider tests use mocked responses; live availability requires network verification.
+GitHub Actions executes tests. Provider and Google tests mock network responses; live authentication and provider behavior must be verified separately.
 
-## Privacy and boundaries
+## Limitations and security
 
-Local single-user prototype only. Do not expose publicly before implementing authentication, user isolation, rate limits, OAuth and production security review. Resume text is not persisted by the server. Skills and name remain in page memory; tracker is browser-local. Scanned PDF OCR is not supported. No CAPTCHA bypass, unsolicited bulk messaging or unauthorized submission.
+Local single-user prototype only: bind to loopback, don't deploy publicly. No multi-tenant authentication, hosted 24/7 worker, automatic form submission, scraping LinkedIn, automatic contact harvesting, LLM chatbot, salary negotiation, external interview invitations, or unattended bulk email. No claim of guaranteed job eligibility; role/skill/level/salary rules are heuristic and source evidence is shown. Current ATS boards must be supplied, and results are capped by the original discovery engine (top 100). Old results are last-seen, not verified active. Resume text isn't stored, but profile, jobs, contacts and drafts persist in data/workspace.sqlite3; protect local filesystem access. Deleting workspace data doesn't undo already sent email or calendar events. Google disconnect attempts token revocation. Users must independently confirm professional contact evidence, reply content and applications. Do not use sensitive or private contact details.
 
-## Roadmap
+## Next
 
-1. Authenticated accounts, persistent job database, saved preferences and scheduled discovery.
-2. Evidence-based resume tailoring, eligibility checks, salary filters, company intelligence.
-3. Gmail OAuth with read-only first, opt-in drafts, individual approval, reply detection, verified professional contact sources and opt-out handling.
-4. Application workflow using provider-approved integrations, approval queue, receipts and manual fallback.
-5. Calendar OAuth, interview scheduling and strategy analytics.
+Production auth and encrypted token storage, permitted company discovery sources and eligibility validation, provider-approved application adapters, consent-aware recruiter communication, LLM evidence-grounded resume tailoring, public deployment security review and live end-to-end validation.
 
-API references: [Greenhouse Job Board](https://docs.greenhouse.io/job-board), [Lever Postings](https://github.com/lever/postings-api).
+References: [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server), [Gmail API](https://developers.google.com/workspace/gmail/api/reference/rest), [Calendar API](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert), [Greenhouse](https://docs.greenhouse.io/job-board), [Lever](https://github.com/lever/postings-api).
