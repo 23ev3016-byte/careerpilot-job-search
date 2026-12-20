@@ -65,3 +65,59 @@ def outcome_metrics():
         uncertain=c.execute("SELECT COUNT(*) FROM email_applications WHERE status IN ('sending','unknown')").fetchone()[0]
     def rate(n,d):return round(100*n/d,1) if d else None
     return {'application_status_counts':status,'email_applications':{'accepted_by_gmail':sent,'detected_replies':replies,'reply_rate':rate(replies,sent),'uncertain':uncertain},'outreach':{'accepted_by_gmail':outreach,'detected_replies':outreach_replies,'reply_rate':rate(outreach_replies,outreach)},'note':'Counts reflect this workspace only. Gmail acceptance is not employer acknowledgment; replies may be automated. Statuses are current recorded states, not cumulative conversion rates. No invented outcomes.'}
+
+@w.app.post('/api/workspace/resume-docx')
+async def resume_docx(job_id:str=Form(...),resume:UploadFile=File(...)):
+    """Reformat source resume into an editable draft; never invent candidate facts."""
+    import io,re
+    from docx import Document
+    from docx.shared import Inches,Pt,RGBColor
+    from fastapi.responses import StreamingResponse
+    job,_=job_record(job_id)
+    ext=Path(resume.filename or '').suffix.lower()
+    if ext not in ('.pdf','.docx','.txt'):w.fail(422,'PDF, DOCX or TXT required')
+    data=await resume.read(5*1024*1024+1)
+    if not data or len(data)>5*1024*1024:w.fail(422,'Resume exceeds size limit or is empty')
+    try:text=parse_resume(data,ext)
+    except Exception:w.fail(422,'Could not extract resume text')
+    lines=[line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:w.fail(422,'Resume has no extractable text')
+    if len(text)>100000 or len(lines)>3000:w.fail(422,'Extracted resume is too large; shorten the input')
+    if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f]',text):w.fail(422,'Resume contains unsupported text characters; export a clean text version')
+    required=sorted(skills_in(job.get('description','')+' '+job.get('title','')),key=len,reverse=True)
+    pattern=re.compile(r'(?<![\w+])(?:'+'|'.join(re.escape(s) for s in required)+r')(?![\w+])',re.I) if required else None
+    doc=Document()
+    doc.core_properties.title='Resume draft'
+    doc.core_properties.author=''
+    doc.core_properties.subject='Reformatted original resume with role-specific emphasis'
+    sec=doc.sections[0];sec.top_margin=sec.bottom_margin=Inches(.65);sec.left_margin=sec.right_margin=Inches(.7)
+    normal=doc.styles['Normal'];normal.font.name='Calibri';normal.font.size=Pt(10.5)
+    normal.paragraph_format.space_after=Pt(4)
+    headings={'summary','professional summary','objective','education','skills','technical skills','work experience','experience','professional experience','projects','academic projects','certifications','achievements','publications','awards','internships','languages','activities','research','training'}
+    for index,line in enumerate(lines):
+        if line.casefold().rstrip(':') in headings:
+            paragraph=doc.add_paragraph(line,style='Heading 2')
+        elif index==0 and len(line)<=100 and '@' not in line:
+            paragraph=doc.add_paragraph(line,style='Title')
+        else:
+            paragraph=doc.add_paragraph()
+            cursor=0
+            if pattern:
+                for match in pattern.finditer(line):
+                    if match.start()>cursor:paragraph.add_run(line[cursor:match.start()])
+                    paragraph.add_run(match.group()).bold=True
+                    cursor=match.end()
+            if cursor<len(line):paragraph.add_run(line[cursor:])
+    output=io.BytesIO();doc.save(output);output.seek(0)
+    return StreamingResponse(output,media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',headers={'Content-Disposition':'attachment; filename="CareerPilot-resume-draft.docx"','Cache-Control':'no-store'})
+
+@w.app.post('/api/workspace/run-review-cycle')
+def run_review_cycle():
+    """Run the public scan, then prepare review-only work without any external sends."""
+    from workflow import prepare_review
+    report=w.scan()
+    prepared=report.get('prepared')
+    if report.get('boards_succeeded',0)==0:
+        return {'scan':report,'prepared':{'saved':0,'drafts':0,'sent':0,'submitted':0},'note':'No board responded; nothing prepared. Check provider errors.'}
+    if prepared is None:prepared=prepare_review()
+    return {'scan':report,'prepared':prepared,'note':'Scan and review preparation complete. Nothing emailed or submitted.'}

@@ -95,3 +95,6 @@ CareerPilot supports `ashby:company` through the documented public job postings 
 
 ### Live Calendar diagnostic
 Interviews → Test Calendar connection creates, verifies and removes one private, transparent diagnostic event, without guests or notifications, only after explicit approval. An uncertain outcome blocks repeated creation; Cleanup test event can reconcile the stored diagnostic ID. This test runs against your connected calendar only when you click it; CI mocks provider calls.
+
+## v1.2 zero-additional-API-cost workflow
+Today → Scan & prepare today’s review queue combines live public board discovery with review-only preparation. Agent Studio → Download tailored DOCX draft reformats the extracted original resume text in order and bolds relevant skill keywords. No new candidate facts, external document service, paid model or external submission is used. Extracted PDF text and document layout may need manual correction. Local operation requires your machine to remain on for scheduled scans; private cloud deployment is not activated. GitHub Actions usage is subject to your account's included minutes and spending settings.
