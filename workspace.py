@@ -415,4 +415,31 @@ def start():
 @app.on_event('shutdown')
 def shutdown():STOP.set()
 
+
+@app.post('/api/workspace/google/self-test')
+def google_self_test(a:Approval):
+    """Send a fixed test email only to the authenticated mailbox, after approval."""
+    if not a.confirm:fail(422,'Explicit approval required')
+    with GOOGLE_LOCK:
+        access()
+        account=TOKEN.get('account','')
+        if not re.fullmatch(r'[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+',account):fail(409,'Reconnect Google to verify mailbox identity')
+        with db() as c:
+            if time.time()-setting(c,'self_test_last_attempt',0)<60:fail(429,'Wait 60 seconds before another self-test')
+            put(c,'self_test_last_attempt',time.time())
+            audit(c,'google.self_test.approved','Self-addressed diagnostic')
+        msg=EmailMessage()
+        msg['To']=account
+        msg['Subject']='CareerPilot AI — Gmail connection test'
+        msg.set_content('This is a self-addressed diagnostic email from your local CareerPilot workspace. No job application or recruiter outreach was sent.')
+        try:
+            result=google('POST',GMAIL+'/messages/send',json={'raw':base64.urlsafe_b64encode(msg.as_bytes()).decode()})
+            if not result.get('id'):raise ValueError('Missing Gmail receipt')
+        except Exception:
+            with db() as c:audit(c,'google.self_test.unknown','Check Sent mail before retrying')
+            fail(502,'Test outcome uncertain or failed. Check Gmail Sent before retrying.')
+        with db() as c:audit(c,'google.self_test.sent','Gmail returned a message ID')
+        return {'ok':True,'message_id':result['id'],'recipient':account}
+
+
 import advanced  # register advanced routes
