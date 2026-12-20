@@ -238,7 +238,7 @@ def cancel(i:str):
         audit(c,'outreach.cancel',i)
     return {'ok':True}
 def config():
-    cid=os.environ.get('GOOGLE_CLIENT_ID');secret=os.environ.get('GOOGLE_CLIENT_SECRET')
+    cid=os.environ.get('GOOGLE_CLIENT_ID','').strip();secret=os.environ.get('GOOGLE_CLIENT_SECRET','').strip()
     if not cid or not secret:fail(503,'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your local environment')
     return cid,secret
 @app.post('/api/workspace/google/connect')
@@ -254,7 +254,24 @@ def google_callback(state:str='',code:str='',error:str=''):
     cid,secret=config()
     try:
         r=requests.post('https://oauth2.googleapis.com/token',data=dict(code=code,client_id=cid,client_secret=secret,redirect_uri=REDIRECT,grant_type='authorization_code',code_verifier=entry[1]),timeout=20);r.raise_for_status();t=r.json()
-    except requests.RequestException:fail(502,'Google authorization exchange failed')
+    except requests.HTTPError as exc:
+        response=exc.response
+        try: reason=response.json().get('error','unknown') if response is not None else 'unknown'
+        except (ValueError,AttributeError): reason='unknown'
+        hints={
+            'invalid_client':'Check that Client ID and active Client Secret belong to the same Web application OAuth client.',
+            'invalid_grant':'Start a fresh connection from Outreach; do not refresh the callback page. Check the exact redirect URI and system clock.',
+            'redirect_uri_mismatch':'Check the exact registered redirect URI including port and path.',
+            'unauthorized_client':'Check the OAuth client type and configuration.',
+            'invalid_request':'Check OAuth client settings and restart the authorization flow.',
+            'deleted_client':'Select an active OAuth client.',
+            'access_denied':'Check consent and test user settings.',
+        }
+        safe_reason=reason if isinstance(reason,str) and reason in hints else 'unknown'
+        fail(502,'Google authorization exchange failed ('+safe_reason+'). '+hints.get(safe_reason,'Check Google OAuth settings and retry.'))
+    except requests.exceptions.SSLError:fail(502,'Google authorization exchange failed (TLS certificate error). Check system clock and trusted network certificates; do not disable TLS verification.')
+    except requests.Timeout:fail(502,'Google authorization exchange failed (network timeout). Start a fresh connection.')
+    except requests.RequestException:fail(502,'Google authorization exchange failed (network or response error). Check internet connectivity and retry.')
     if not set(SCOPES).issubset(set(t.get('scope','').split())):fail(403,'Required permissions not granted')
     try:
         identity=requests.get(GMAIL+'/profile',headers={'Authorization':'Bearer '+t['access_token']},timeout=15);identity.raise_for_status();account=identity.json()['emailAddress'].casefold()
