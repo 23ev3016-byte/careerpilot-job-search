@@ -1,5 +1,5 @@
 """CareerPilot MVP — local, single-user career workspace."""
-import re, io, html, concurrent.futures
+import re, io, html, concurrent.futures, hashlib
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -51,22 +51,38 @@ def safe_url(value):
     u=urlparse(str(value or '')); return str(value) if u.scheme=='https' and u.hostname and not u.username and not u.password else ''
 def fetch_board(board):
     provider, sep, slug=board.strip().lower().partition(':')
-    if not sep or provider not in ('greenhouse','lever') or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}',slug):
-        raise ValueError('Use greenhouse:company or lever:company')
-    url=(f'https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true' if provider=='greenhouse' else f'https://api.lever.co/v0/postings/{slug}?mode=json')
+    if not sep or provider not in ('greenhouse','lever','ashby') or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}',slug):
+        raise ValueError('Use greenhouse:company, lever:company or ashby:company')
+    if provider=='greenhouse':url=f'https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true'
+    elif provider=='lever':url=f'https://api.lever.co/v0/postings/{slug}?mode=json'
+    else:url=f'https://api.ashbyhq.com/posting-api/job-board/{slug}'
     response=requests.get(url,timeout=(4,12),headers={'Accept':'application/json'},allow_redirects=False)
     response.raise_for_status()
     if response.status_code!=200: raise ValueError('Unexpected provider response')
-    data=response.json(); rows=data.get('jobs',[]) if provider=='greenhouse' else data
+    data=response.json(); rows=data.get('jobs',[]) if provider in ('greenhouse','ashby') and isinstance(data,dict) else data
     if not isinstance(rows,list): raise ValueError('Unexpected provider data')
     jobs=[]
     for row in rows[:1000]:
+        if not isinstance(row,dict):continue
         if provider=='greenhouse':
             title=row.get('title',''); location=(row.get('location') or {}).get('name',''); desc=clean(row.get('content')); link=safe_url(row.get('absolute_url'))
-        else:
+        elif provider=='lever':
             title=row.get('text',''); location=(row.get('categories') or {}).get('location',''); desc=clean(row.get('descriptionPlain') or row.get('description'))+' '+clean(' '.join(str(x.get('content','')) for x in row.get('lists',[]))); link=safe_url(row.get('applyUrl') or row.get('hostedUrl'))
-        if title and link and row.get('id') is not None:
-            jobs.append(dict(id=f'{provider}:{slug}:{row["id"]}',company=slug,title=title,location=location,description=desc[:16000],url=link,source=provider))
+        else:
+            if row.get('isListed') is not True:continue
+            title=row.get('title','')
+            location=' · '.join(dict.fromkeys([str(row.get('location') or '')]+[str(x.get('location') or '') for x in (row.get('secondaryLocations') or []) if isinstance(x,dict)])).strip(' ·')
+            desc=str(row.get('descriptionPlain') or clean(row.get('descriptionHtml')))
+            link=safe_url(row.get('applyUrl') or row.get('jobUrl'))
+            if not link or urlparse(link).hostname!='jobs.ashbyhq.com':continue
+        ident=row.get('id')
+        if provider=='ashby' and link and ident is None:
+            ident=hashlib.sha256(link.split('?')[0].encode()).hexdigest()[:32]
+        if title and link and ident is not None:
+            item=dict(id=f'{provider}:{slug}:{ident}',company=slug,title=title,location=location,description=desc[:16000],url=link,source=provider)
+            if provider=='ashby':
+                item.update(employment_type=row.get('employmentType'),published_at=row.get('publishedAt'))
+            jobs.append(item)
     return jobs
 
 def rank(job, skills, role, location):

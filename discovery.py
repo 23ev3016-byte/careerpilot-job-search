@@ -5,6 +5,10 @@ from workspace import app,db,setting,loads,audit,now
 from advanced import fresh_job
 GH="""enterpret cloudsek cloudflare superapp stripe databricks figma notion discord reddit airbnb lyft doordash roblox dropbox coinbase robinhood plaid affirm brex ramp rippling deel gusto checkr asana duolingo coursera udemy datadog mongodb elastic grafanalabs hashicorp confluent snowflake cockroachlabs timescale redis postman browserstack chargebee freshworks clevertap moengage tekion highspot thoughtspot rubrik cohesity nutanix zscaler crowdstrike sentinelone wiz snyk tenable rapid7 veeam purestorage scaleai anthropic openai huggingface waymo aurora anduril spacex rocketlab planet jobyaviation lucidmotors rivian ford ambarella groq cerebras tenstorrent dmatrix etas siemensenergy formenergy aurorasolar stem energyvault firstsolar enphase""".split()
 LEVER="""merklescience fampay aeva brillio-2 palantir spotify netflix canva shopify wealthsimple uphold chainalysis polygonlabs matterport o9solutions vanta zapier loom sourcegraph retool mixpanel amplitude labelbox shieldai figureai appliedintuition chargepoint evgo volta zoox jobyaviation veeva hightouch""".split()
+ASHBY="""linear ashby ramp notion perplexity cursor vercel replit elevenlabs mistral hedra mercor modal railway supabase""".split()
+@app.get('/api/workspace/ashby-boards')
+def ashby_boards():
+    return [{'board':'ashby:'+slug,'source':'https://jobs.ashbyhq.com/'+slug,'status':'unverified seed; scan to validate'} for slug in ASHBY]
 @app.get('/api/workspace/expanded-boards')
 def expanded_boards():
     rows=[]

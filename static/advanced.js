@@ -16,3 +16,5 @@
 })();
 
 $('analyzeReply').onclick=()=>perform(async()=>{if(!$('replyChoice').value)throw Error('Choose a reply');const r=await api('/reply-analysis?outreach_id='+encodeURIComponent($('replyChoice').value));$('replyPreview').textContent=r.snippet;$('replySignals').textContent=r.labels.join(' · ')+'. '+r.note});
+
+$('ashbyBoards').onclick=async()=>{try{const rows=await api('/ashby-boards');const existing=[...new Set($('boards').value.split('\n').map(x=>x.trim()).filter(Boolean))];const additions=rows.map(x=>x.board).filter(b=>!existing.includes(b));const merged=[...existing,...additions];if(merged.length>120){$('expandedCount').textContent='Board limit is 120. Remove '+(merged.length-120)+' existing board identifiers to fit all Ashby seeds, or add selected ashby:company identifiers manually.';return}$('boards').value=merged.join('\n');$('expandedCount').textContent=additions.length+' candidate Ashby boards added. Save Candidate settings and scan to verify.'}catch(e){notice(e.message)}};

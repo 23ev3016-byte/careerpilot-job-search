@@ -89,3 +89,6 @@ Today summarizes review actions from the local database, including uncertain sen
 
 ## v1.1 evidence and outcomes
 Resume evidence alignment accepts a transient resume upload and quotes skill-bearing lines verbatim. Keyword coverage is not an employer ATS score. The Today decision brief explains review recommendations with uncertainty flags and excludes previously attempted applications from submission suggestions. Analytics reports actual Gmail acceptance and detected replies separately, with explicit denominators and no fabricated success metrics. All three tools are review-only.
+
+### Ashby discovery
+CareerPilot supports `ashby:company` through the documented public job postings endpoint (https://developers.ashbyhq.com/docs/public-job-posting-api). Only explicitly listed jobs and HTTPS Ashby application links are accepted. Company seeds are unverified until scans succeed. Ashby applications use official form handoff; no undocumented submission endpoints are used.

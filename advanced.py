@@ -56,7 +56,7 @@ def candidates(description):
     return [{'email':k,'evidence':v} for k,v in result.items()]
 def fresh_job(i):
     j,p=job_record(i)
-    if j.get('source') not in ('greenhouse','lever'):fail(422,'Unsupported employer board')
+    if j.get('source') not in ('greenhouse','lever','ashby'):fail(422,'Unsupported employer board')
     try:items=fetch_board(j['source']+':'+j['company'])
     except Exception:fail(502,'Cannot revalidate employer listing')
     latest=next((r for r in items if r['id']==i),None)

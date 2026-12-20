@@ -121,6 +121,7 @@ def level_hint(title,description):
 def enrich(j,p):
     j=dict(j);j['salary']=salary_monthly(j.get('description',''));j['level_hint']=level_hint(j['title'],j.get('description',''))
     j['experience_minimum']=experience_minimum(j.get('description',''))
+    if j.get('employment_type')=='Intern' and j['level_hint']!='experienced':j['level_hint']='intern'
     years=j['experience_minimum']
     if j['level_hint']=='unknown' and years is not None and years>=2:j['level_hint']='experienced'
     if p['min_monthly_inr'] and (not j['salary'] or j['salary']['min']<p['min_monthly_inr']):return None
@@ -175,7 +176,7 @@ def state():
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     for b in p.boards:
-        if not re.fullmatch(r'(greenhouse|lever):[a-z0-9][a-z0-9_-]{0,79}',b):fail(422,'Invalid public ATS board: '+b)
+        if not re.fullmatch(r'(greenhouse|lever|ashby):[a-z0-9][a-z0-9_-]{0,79}',b):fail(422,'Invalid public ATS board: '+b)
     with db() as c:
         old=setting(c,'profile',Profile().model_dump())
         if old!=p.model_dump():put(c,'latest_job_ids',[])
