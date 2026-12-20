@@ -2,7 +2,7 @@
 (()=>{
  const b=document.createElement('button');b.textContent='Agent Studio';b.dataset.id='advanced';b.onclick=()=>{tab('advanced');reload().catch(e=>notice(e.message))};$('nav').append(b);
  let optionsJob='';
- async function reload(){await refresh();options('advancedJob',state.jobs.map(j=>[j.id,j.company+' — '+j.title]),'Choose job');options('replyChoice',state.outreach.filter(o=>o.status==='replied').map(o=>[o.id,o.email+' — '+o.subject]),'Choose reply');if($('advancedJob').value!==optionsJob)reset()}
+ async function reload(){await refresh();options('advancedJob',state.jobs.filter(j=>(state.latest_job_ids||[]).includes(j.id)).map(j=>[j.id,j.company+' — '+j.title]),'Choose job');options('replyChoice',state.outreach.filter(o=>o.status==='replied').map(o=>[o.id,o.email+' — '+o.subject]),'Choose reply');if($('advancedJob').value!==optionsJob)reset()}
  function reset(){optionsJob='';$('applyRecipient').replaceChildren();$('emailEvidence').textContent='Check fresh listing before applying.'}
  $('advancedJob').onchange=reset;
  $('loadBoards').onclick=async()=>{try{const d=await api('/board-directory');$('boards').value=d.map(x=>x.board).join('\n');$('boardSources').replaceChildren();for(const x of d){const row=el('p',x.company+' · ');row.append(link('Public board',x.source));$('boardSources').append(row)}notice('Boards loaded in Candidate settings. Save settings, then scan.')}catch(e){notice(e.message)}};

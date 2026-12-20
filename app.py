@@ -34,6 +34,7 @@ def parse_resume(data, ext):
     raise ValueError('Use PDF, DOCX or TXT')
 class Search(BaseModel):
     boards:list[str]=Field(min_length=1,max_length=8)
+    limit:int=Field(default=100,ge=1,le=8000)
     skills:list[str]=Field(default_factory=list,max_length=100)
     role:str=Field(default='',max_length=150)
     location:str=Field(default='',max_length=150)
@@ -107,7 +108,7 @@ def jobs(q:Search):
         if item and item['url'] not in seen:
             ranked.append(item); seen.add(item['url'])
     ranked.sort(key=lambda j:(j['score'] if j['score'] is not None else -1),reverse=True)
-    return {'jobs':ranked[:100],'total_matches':len(ranked),'fetched':len(all_jobs),'errors':errors,'checked_at':datetime.now(timezone.utc).isoformat()}
+    return {'jobs':ranked[:q.limit],'total_matches':len(ranked),'fetched':len(all_jobs),'errors':errors,'checked_at':datetime.now(timezone.utc).isoformat()}
 @app.post('/api/draft')
 def draft(d:Draft):
     if d.kind not in ('introduction','followup'): raise HTTPException(422,'Unknown draft type')

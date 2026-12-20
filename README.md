@@ -1,4 +1,4 @@
-# CareerPilot AI · v0.3 local agentic workspace
+# CareerPilot AI · v0.4 local agentic workspace
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -52,7 +52,7 @@ GitHub Actions executes tests. Provider and Google tests mock network responses;
 
 ## Limitations and security
 
-Local single-user prototype only: bind to loopback, don't deploy publicly. No multi-tenant authentication, hosted 24/7 worker, automatic form submission, scraping LinkedIn, automatic contact harvesting, LLM chatbot, salary negotiation, external interview invitations, or unattended bulk email. No claim of guaranteed job eligibility; role/skill/level/salary rules are heuristic and source evidence is shown. Current ATS boards must be supplied, and results are capped by the original discovery engine (top 100). Old results are last-seen, not verified active. Resume text isn't stored, but profile, jobs, contacts and drafts persist in data/workspace.sqlite3; protect local filesystem access. Deleting workspace data doesn't undo already sent email or calendar events. Google disconnect attempts token revocation. Users must independently confirm professional contact evidence, reply content and applications. Do not use sensitive or private contact details.
+Local single-user prototype only: bind to loopback, don't deploy publicly. No multi-tenant authentication, hosted 24/7 worker, automatic form submission, scraping LinkedIn, automatic contact harvesting, LLM chatbot, salary negotiation, external interview invitations, or unattended bulk email. No claim of guaranteed job eligibility; role/skill/level/salary rules are heuristic and source evidence is shown. Current ATS boards must be supplied. The workspace filters up to 8,000 ranked results before showing the top 100; old matches are not shown in current discovery. Experience and seniority detection are conservative title/description heuristics, not verified eligibility. Old results are last-seen, not verified active. Resume text isn't stored, but profile, jobs, contacts and drafts persist in data/workspace.sqlite3; protect local filesystem access. Deleting workspace data doesn't undo already sent email or calendar events. Google disconnect attempts token revocation. Users must independently confirm professional contact evidence, reply content and applications. Do not use sensitive or private contact details.
 
 ## Agent Studio
 
@@ -63,3 +63,6 @@ Starter company boards have source links and research date. Live availability is
 Production auth and encrypted token storage, permitted company discovery sources and eligibility validation, provider-approved application adapters, consent-aware recruiter communication, LLM evidence-grounded resume tailoring, public deployment security review and live end-to-end validation.
 
 References: [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server), [Gmail API](https://developers.google.com/workspace/gmail/api/reference/rest), [Calendar API](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert), [Greenhouse](https://docs.greenhouse.io/job-board), [Lever](https://github.com/lever/postings-api).
+
+### Alternate local port
+For port 8001, set `$env:CAREERPILOT_GOOGLE_REDIRECT = "http://127.0.0.1:8001/api/workspace/google/callback"` before starting the server and register exactly that redirect URI in Google Cloud. Existing database data is preserved when pulling updates. Re-scan after updating.
