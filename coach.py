@@ -34,7 +34,7 @@ def action_center():
         drafts=c.execute("SELECT COUNT(*) FROM outreach WHERE status='draft'").fetchone()[0]
         uncertain=c.execute("SELECT COUNT(*) FROM outreach WHERE status IN ('unknown','sending')").fetchone()[0]+c.execute("SELECT COUNT(*) FROM email_applications WHERE status IN ('unknown','sending')").fetchone()[0]
         upcoming=0
-        for row in c.execute("SELECT start FROM interviews"):
+        for row in c.execute("SELECT start FROM interviews WHERE status='created'"):
             try:
                 when=datetime.fromisoformat(row['start'])
                 if when.tzinfo is not None and datetime.now(timezone.utc)<=when<=datetime.now(timezone.utc)+timedelta(days=7):upcoming+=1
@@ -42,6 +42,8 @@ def action_center():
         items=[]
         if not profile.get('boards'):items.append({'tab':'profile','label':'Configure company boards','count':None})
         elif not scan.get('at'):items.append({'tab':'discover','label':'Run the first scan','count':None})
+        elif scan.get('status')=='failed':items.append({'tab':'discover','label':'No job board responded; check scan errors and retry','count':None})
+        elif scan.get('status')=='partial':items.append({'tab':'discover','label':'Some job boards failed; review scan report','count':None})
         if uncertain:items.append({'tab':'outreach','label':'Review uncertain delivery attempts in Gmail before retrying','count':uncertain})
         if drafts:items.append({'tab':'outreach','label':'Review prepared email drafts','count':drafts})
         pending=statuses.get('Saved',0)+statuses.get('Approved for application',0)

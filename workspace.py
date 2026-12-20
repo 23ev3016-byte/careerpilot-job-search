@@ -244,8 +244,9 @@ def scan():
             for j in items:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
             report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
+            report['status']='failed' if report['boards_succeeded']==0 else 'partial' if result['errors'] else 'complete'
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
-        if p.get('auto_prepare'):
+        if p.get('auto_prepare') and report['boards_succeeded']>0:
             from workflow import prepare_review
             try:report['prepared']=prepare_review()
             except Exception:
@@ -491,19 +492,52 @@ def worker():
         except Exception:
             with db() as c:audit(c,'google.restore.unavailable','Reconnect Google manually if needed')
     while not STOP.wait(60):
-        try:
-            with db() as c:p=setting(c,'profile',Profile().model_dump());s=setting(c,'scan',{})
-            if p['scheduled'] and p['boards']:
-                last=datetime.fromisoformat(s['at']) if s.get('at') else None
-                if last is None or datetime.now(timezone.utc)-last>=timedelta(hours=p['interval_hours']):scan()
-                if TOKEN.get('access_token'):
-                    with db() as c:last=setting(c,'last_reply_check',0)
-                    if time.time()-last>=3600:
-                        r=check_replies()
-                        if not r['errors']:followups()
-                        with db() as c:put(c,'last_reply_check',time.time())
+        try:scheduled_tick()
         except Exception as e:
             with db() as c:audit(c,'worker.error',type(e).__name__)
+
+def scheduled_tick():
+    """Scan and reply polling are independent; failures are bounded by retry windows."""
+    with db() as c:
+        p=Profile.model_validate(setting(c,'profile',{})).model_dump()
+        s=setting(c,'scan',{})
+        last_attempt=setting(c,'scheduled_scan_attempt',0)
+    if not p['scheduled']:return
+    current=time.time()
+    if p['boards'] and not SCAN_LOCK.locked():
+        try:
+            last=datetime.fromisoformat(s['at']) if s.get('at') else None
+            due=last is None or datetime.now(timezone.utc)-last>=timedelta(hours=p['interval_hours'])
+            if s.get('status')=='failed':due=last is None or datetime.now(timezone.utc)-last>=timedelta(minutes=15)
+            if due and current-last_attempt>=900:
+                with db() as c:put(c,'scheduled_scan_attempt',current)
+                scan()
+        except Exception as e:
+            with db() as c:audit(c,'worker.scan.error',type(e).__name__)
+    if TOKEN.get('access_token'):
+        with db() as c:last_reply=setting(c,'last_reply_check',0)
+        if current-last_reply>=3600:
+            with db() as c:put(c,'last_reply_check',current)
+            try:
+                result=check_replies()
+                if not result['errors']:followups()
+                with db() as c:put(c,'scheduled_reply_result',{'at':now(),'replies':result['replies'],'errors':result['errors']})
+            except Exception as e:
+                with db() as c:
+                    put(c,'scheduled_reply_result',{'at':now(),'error':type(e).__name__})
+                    audit(c,'worker.reply.error',type(e).__name__)
+
+@app.get('/api/workspace/automation-status')
+def automation_status():
+    with db() as c:
+        p=Profile.model_validate(setting(c,'profile',{}))
+        s=setting(c,'scan',{})
+        reply=setting(c,'scheduled_reply_result',{})
+    return {'scheduled':p.scheduled,'auto_prepare':p.auto_prepare,'interval_hours':p.interval_hours,
+            'scan_running':SCAN_PROGRESS['running'],'last_scan':s.get('at'),'last_scan_status':s.get('status','unknown'),
+            'responding_boards':s.get('boards_succeeded'),'attempted_boards':s.get('boards_attempted'),
+            'last_scheduled_reply_check':reply,'google_connected':bool(TOKEN.get('access_token')),
+            'note':'Server must stay online. Scheduled tasks only scan, check replies and prepare drafts; no sending or submission.'}
 @app.on_event('startup')
 def start():
     STOP.clear();threading.Thread(target=worker,name='careerpilot-worker',daemon=True).start()
