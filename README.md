@@ -86,3 +86,6 @@ Applications → Check application readiness checks up to eight recent saved/app
 
 ## v1.0 personal workspace
 Today summarizes review actions from the local database, including uncertain sends, drafts, applications and upcoming interviews. Interview preparation generates practice questions from actual saved job skill mentions and user-supplied evidence, with a study schedule and STAR guidance. This is a deterministic practice assistant, not an employer question bank. The v1.0 personal scope is local or privately hosted on a dedicated VM, with review-first application and communication workflows. It does not claim public multi-user hosting, guaranteed eligibility or universal automatic application submission.
+
+## v1.1 evidence and outcomes
+Resume evidence alignment accepts a transient resume upload and quotes skill-bearing lines verbatim. Keyword coverage is not an employer ATS score. The Today decision brief explains review recommendations with uncertainty flags and excludes previously attempted applications from submission suggestions. Analytics reports actual Gmail acceptance and detected replies separately, with explicit denominators and no fabricated success metrics. All three tools are review-only.

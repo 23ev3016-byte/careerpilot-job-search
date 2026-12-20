@@ -502,3 +502,4 @@ import discovery  # register discovery and shortlist routes
 import workflow  # register review automation and secure restore
 import forms  # register read-only application preparation
 import coach  # register interview practice and action center
+import intelligence  # register evidence and outcome analysis
