@@ -123,3 +123,6 @@ Applications → Review unsuitable saved jobs displays current preference confli
 
 ## v1.7 scheduler reliability
 Today → Check scheduler status displays scheduled scan settings, last scan outcome, board response counts and scheduled Gmail reply-check outcomes. Failed scans retry no more often than every 15 minutes; failed reply polling is bounded to hourly attempts, independently of job scanning. No automated sending/submission occurs. All-board failure does not generate a new shortlist; historical application records remain. Full local regression tests are required for this release.
+
+## v1.8 workspace redesign (review branch)
+Grouped sidebar, compact dashboard, mobile navigation, light/dark themes, expandable secondary controls and filtered/paginated jobs and applications. All original control IDs are preserved. No backend or data migration is required. Full browser verification is still required. Use the review branch and do not merge until verified.
