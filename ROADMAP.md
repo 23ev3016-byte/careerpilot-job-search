@@ -21,3 +21,5 @@
 12. Competitive launch gate: test first-user onboarding, measure time to first eligible shortlist, verify current source coverage and deadlines, add scoped reviewed outreach queue with recipient/message approval, measure qualified replies with consent, validate independent matching data, and build secure per-user deployment. No guaranteed job or reply, mass unsolicited messaging or claimed universal portal auto-submit.
 
 13. Competitive roadmap: source health/coverage, user-confirmed screening answers, deadline/eligibility evidence, role-specific evaluation, approved outreach and receipt tracking, per-user isolated accounts and deployment. See docs/COMPETITIVE_STRATEGY.md. Independent real-world validation and full branch tests remain mandatory.
+
+14. JD preference ranking implemented as bounded deterministic skill overlap, not semantic embedding matching. Evaluate against independent human-reviewed listings before expanding to semantic models.

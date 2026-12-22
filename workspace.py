@@ -75,6 +75,7 @@ def put(c,k,v): c.execute('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) 
 class Profile(BaseModel):
     name:str=Field(default='',max_length=120)
     skills:list[str]=Field(default_factory=list,max_length=100)
+    target_skills:list[str]=Field(default_factory=list,max_length=30)
     role:str=Field(default='',max_length=150)
     location:str=Field(default='',max_length=150)
     technical_only:bool=True
@@ -167,6 +168,23 @@ def opportunity_review_flags(job):
     if deadline['status']=='ambiguous':flags.append('Conflicting application deadlines; verify the official listing.')
     return flags
 
+def target_skill_priority(job,profile):
+    targets=list(dict.fromkeys(s.strip().casefold() for s in profile.get('target_skills',[]) if s.strip()))
+    supplied={s.strip().casefold() for s in profile.get('skills',[])}
+    targets=[s for s in targets if s in supplied]
+    matches={s.casefold():s for s in job.get('matched',[])}
+    return {'matches':[matches[s] for s in targets if s in matches],
+            'coverage':round(100*sum(s in matches for s in targets)/len(targets)) if targets else None}
+
+def opportunity_order(job):
+    flagged=bool(job.get('review_flags')) or job.get('graduation_hint',{}).get('status')=='review'
+    score=job.get('score')
+    base=score if score is not None else -1
+    coverage=job.get('target_priority',{}).get('coverage')
+    # Ranking preference is separate from the heuristic match score.
+    priority=base+(15*coverage/100 if score is not None and coverage is not None else 0)
+    return (flagged,-priority,-base,job.get('id',''))
+
 def enrich(j,p):
     j=dict(j)
     if not title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))[0]:return None
@@ -192,6 +210,7 @@ def enrich(j,p):
     from app import skills_in
     evidence={skill.casefold() for skill in skills_in(p.get('evidence',''))}
     j['evidence_skills']=[skill for skill in j.get('matched',[]) if skill.casefold() in evidence]
+    j['target_priority']=target_skill_priority(j,p)
     j['deadline_hint']=deadline_hint(j.get('description',''))
     j['review_flags']=opportunity_review_flags(j)
     if j['level_hint']=='experienced' and candidate_years is not None and candidate_years<2:
@@ -261,12 +280,16 @@ def state():
         return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
+    supplied={s.strip().casefold():s.strip() for s in p.skills if s.strip()}
+    chosen=list(dict.fromkeys(s.strip().casefold() for s in p.target_skills if s.strip()))
+    if any(s not in supplied for s in chosen):fail(422,'Target skills must be selected from your confirmed candidate skills')
+    p.target_skills=[supplied[s] for s in chosen]
     for b in p.boards:
         if not re.fullmatch(r'(greenhouse|lever|ashby):[a-z0-9][a-z0-9_-]{0,79}',b):fail(422,'Invalid public ATS board: '+b)
     with db() as c:
         old=Profile.model_validate(setting(c,'profile',{})).model_dump()
         new=p.model_dump()
-        search_fields=('skills','evidence','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
+        search_fields=('skills','target_skills','evidence','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
         if any(old[k]!=new[k] for k in search_fields):put(c,'latest_job_ids',[])
         put(c,'profile',p.model_dump());audit(c,'profile.saved','Preferences saved; scheduling '+str(p.scheduled))
     return {'ok':True}
@@ -338,7 +361,7 @@ def scan():
         if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
-        eligible.sort(key=lambda j:(bool(j.get('review_flags')) or j.get('graduation_hint',{}).get('status')=='review',-(j['score'] if j.get('score') is not None else -1),j['id']))
+        eligible.sort(key=opportunity_order)
         items=eligible[:100]
         with db() as c:
             if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')

@@ -155,6 +155,7 @@ function jobDetails(card,j){
   const deadline=j.deadline_hint||{};
   more.append(el('p',deadline.date?'Application deadline mentioned: '+deadline.date+' (verify employer timezone and live listing)':deadline.status==='ambiguous'?'Conflicting deadlines; check listing':'Application deadline not confirmed'));
   for(const evidence of deadline.evidence||[])more.append(el('p',evidence));
+  if(j.target_priority?.coverage!=null)more.append(el('p','Preferred skill overlap: '+j.target_priority.coverage+'% · '+(j.target_priority.matches.join(', ')||'None')+' (ranking preference only)'));
   if(j.published_at)more.append(el('p','Provider publication timestamp: '+j.published_at));
   if(j.provider_updated_at)more.append(el('p','Provider update timestamp: '+j.provider_updated_at+' (not publication date)'));
   card.querySelector('p').after(el('p',arrangement(j)+' · Match '+(j.score??'unknown')),more);
@@ -169,7 +170,11 @@ function filterJobRows(jobs,query,mode,minScore){
     const text=[job.title,job.company,job.location].join(' ').toLowerCase();
     return text.includes(term)&&(!mode||arrangement(job)===mode)&&
       (threshold===0||(Number.isFinite(job.score)&&job.score>=threshold));
-  }).sort((a,b)=>Number(Boolean(a.review_flags?.length||a.graduation_hint?.status==='review'))-Number(Boolean(b.review_flags?.length||b.graduation_hint?.status==='review'))||(b.score??-1)-(a.score??-1));
+  }).sort((a,b)=>{
+    const flag=j=>Number(Boolean(j.review_flags?.length||j.graduation_hint?.status==='review'));
+    const priority=j=>(j.score??-1)+(j.score!=null&&j.target_priority?.coverage!=null?0.15*j.target_priority.coverage:0);
+    return flag(a)-flag(b)||priority(b)-priority(a)||(b.score??-1)-(a.score??-1)||String(a.id||'').localeCompare(String(b.id||''));
+  });
 }
 function parseSavedFilter(raw){
   try{
@@ -476,6 +481,13 @@ $('checkJD').onclick=()=>{
   if(!jd||!skills.length){root.textContent='Add a job description and review your resume skills first.';return}
   const result=compareSkillMentions(skills,jd);
   root.replaceChildren(el('p','Your stated skills mentioned in this description: '+(result.found.join(', ')||'None detected')),el('p','Your other stated skills: '+(result.other.join(', ')||'None')),el('p','Literal mentions only; not verified eligibility or an ATS prediction.'));
+};
+$('useJD').onclick=()=>{
+  const jd=$('setupJD').value.trim(),skills=split($('skills').value),root=$('jdResult');
+  if(!jd||!skills.length){root.textContent='Add a job description and review your resume skills first.';return}
+  const selected=compareSkillMentions(skills,jd).found.slice(0,30);
+  if(!selected.length){root.textContent='No confirmed skill overlap. Existing preferences unchanged.';return}
+  $('targetSkills').value=selected.join(', ');root.textContent='Preferred skills selected: '+selected.join(', ')+'. Save settings to use them for ranking.';
 };
 $('setupFind').onclick=async()=>{
   const b=$('setupFind'),result=$('setupResult');

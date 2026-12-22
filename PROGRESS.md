@@ -50,3 +50,6 @@ Guided candidate setup, resume-skill review, role/source progress, bounded start
 
 ## Competitive eligibility and deadline milestone
 Made seniority, experience and graduation preferences visible in candidate setup. Explicit deadline evidence (unambiguous ISO or named-month dates), ambiguity and past-date review flags, dynamic recheck in fit warnings; conservative one-day timezone allowance. Source publication/update timestamps shown distinctly when supplied. Flagged matches sorted behind other results (still reviewable); no automatic queueing of flagged fits. Added synthetic regression tests. JavaScript parsing and literal ID checks passed; Python/Chromium suite not executed for this head.
+
+## JD-driven ranking preferences
+Users can explicitly select literal JD overlap from confirmed candidate skills, edit preferred skill names, and save preferences without persisting full JD text. API rejects unconfirmed preferred skills. Target overlap adds at most 15 ranking-only points, separate from the displayed score, and review flags always sort last. Python tests added; JavaScript parsing and four targeted filter checks passed. Full application tests pending for this head.
