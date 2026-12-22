@@ -152,6 +152,11 @@ function jobDetails(card,j){
   more.append(el('summary','Match evidence & eligibility'));
   for(const p of [...card.querySelectorAll('p')].slice(1))more.append(p);
   more.append(el('p',j.title_match_reason||'Title evidence unavailable'));
+  const deadline=j.deadline_hint||{};
+  more.append(el('p',deadline.date?'Application deadline mentioned: '+deadline.date+' (verify employer timezone and live listing)':deadline.status==='ambiguous'?'Conflicting deadlines; check listing':'Application deadline not confirmed'));
+  for(const evidence of deadline.evidence||[])more.append(el('p',evidence));
+  if(j.published_at)more.append(el('p','Provider publication timestamp: '+j.published_at));
+  if(j.provider_updated_at)more.append(el('p','Provider update timestamp: '+j.provider_updated_at+' (not publication date)'));
   card.querySelector('p').after(el('p',arrangement(j)+' · Match '+(j.score??'unknown')),more);
   if(j.base_score!=null)more.append(el('p','Base '+j.base_score+' · +5 per matching skill in your evidence (max 10), then evidence and seniority caps. Evidence: '+(j.evidence_skills.join(', ')||'none')));
   for(const reason of j.review_flags||[])card.prepend(el('strong',reason));
@@ -164,7 +169,7 @@ function filterJobRows(jobs,query,mode,minScore){
     const text=[job.title,job.company,job.location].join(' ').toLowerCase();
     return text.includes(term)&&(!mode||arrangement(job)===mode)&&
       (threshold===0||(Number.isFinite(job.score)&&job.score>=threshold));
-  }).sort((a,b)=>(b.score??-1)-(a.score??-1));
+  }).sort((a,b)=>Number(Boolean(a.review_flags?.length||a.graduation_hint?.status==='review'))-Number(Boolean(b.review_flags?.length||b.graduation_hint?.status==='review'))||(b.score??-1)-(a.score??-1));
 }
 function parseSavedFilter(raw){
   try{

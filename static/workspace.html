@@ -115,8 +115,7 @@
 <details><summary>Search sources and advanced board settings</summary><p class="muted">Starter boards are public ATS identifiers, not verified vacancies. Each scan reports provider failures.</p><button type="button" id="setupSources">Load starter sources</button><label>Public ATS boards (one per line; e.g. greenhouse:stripe)<textarea id="boards">
 </textarea>
 </label></details>
-<details>
-<summary>Eligibility & automation</summary>
+<h3>Eligibility preferences</h3>
 <label>Minimum monthly INR (unknown salary excluded when set)<input id="salary" type="number" min="0">
 </label>
 <label>Level hint<select id="level">
@@ -127,13 +126,11 @@
 <option value="early">Internships + entry-level</option>
 </select>
 </label>
-<label>
-<input type="checkbox" id="scheduled"> Scheduled scans & reply checks while server runs</label>
 <label>Professional experience in years (optional)<input id="experienceYears" type="number" min="0" max="50">
 </label>
 <label>Graduation year (optional)<input id="graduationYear" type="number" min="1950" max="2100">
 </label>
-<label>Minimum skill match (0 = off)<input id="minimumMatch" type="number" min="0" max="95">
+<p class="muted">For freshers, select internships + entry-level and enter 0 years if that is accurate. Unknown salary is excluded when a minimum is set.</p><details><summary>Automation and advanced matching</summary><label><input type="checkbox" id="scheduled"> Scheduled scans & reply checks while server runs</label><label>Minimum skill match (0 = off)<input id="minimumMatch" type="number" min="0" max="95">
 </label>
 <label>
 <input type="checkbox" id="autoPrepare"> Prepare top matches and review-only outreach drafts after scans</label>

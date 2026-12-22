@@ -57,3 +57,5 @@ Local Python execution of extracted title_fit rules on 44 authored cases: baseli
 Guided setup: JS syntax and four pure literal comparison checks passed (C++, C#, duplicate terms, case-insensitive matches, word boundaries). Full resume-to-scan and mobile onboarding browser journey pending.
 
 The browser smoke test now uses guided setup, a user-selected fixture board, JD comparison and Save & find rather than separate Save and Scan. Added regression steps; not executed in this session.
+
+Deadline and seniority cases added in tests/test_opportunity_deadlines.py; no Python suite execution claimed for this change. JS syntax and literal ID checks performed. Re-run browser smoke and filter tests, then validate explicit deadlines against a consented live listing sample.

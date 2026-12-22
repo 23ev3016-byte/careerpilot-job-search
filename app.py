@@ -95,6 +95,8 @@ def fetch_board(board):
             item=dict(id=f'{provider}:{slug}:{ident}',company=slug,title=title,location=location,description=desc[:16000],url=link,source=provider)
             if provider=='ashby':
                 item.update(employment_type=row.get('employmentType'),published_at=row.get('publishedAt'))
+            elif provider=='greenhouse':
+                item['provider_updated_at']=row.get('updated_at')
             jobs.append(item)
     return jobs
 

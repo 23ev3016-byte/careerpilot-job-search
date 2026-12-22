@@ -47,3 +47,6 @@ Fixed Docker source copy to include both new server modules; added query-bound a
 
 ## Competitive product onboarding milestone
 Guided candidate setup, resume-skill review, role/source progress, bounded starter boards when no sources exist, and Save & find using existing scanner. Optional transient literal JD skill comparison. Existing profile and manual settings retained; no inferred skills added. Scheduling and Gmail permissions remain explicit. JavaScript syntax, control ID check and four pure comparison cases passed; browser integration pending.
+
+## Competitive eligibility and deadline milestone
+Made seniority, experience and graduation preferences visible in candidate setup. Explicit deadline evidence (unambiguous ISO or named-month dates), ambiguity and past-date review flags, dynamic recheck in fit warnings; conservative one-day timezone allowance. Source publication/update timestamps shown distinctly when supplied. Flagged matches sorted behind other results (still reviewable); no automatic queueing of flagged fits. Added synthetic regression tests. JavaScript parsing and literal ID checks passed; Python/Chromium suite not executed for this head.

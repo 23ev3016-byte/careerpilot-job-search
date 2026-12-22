@@ -140,6 +140,33 @@ def level_hint(title,description):
     if re.search(r'\b(intern|internship|trainee|apprentice)\b',t):return 'intern'
     if re.search(r'\b(junior|graduate|entry.level|associate|new grad|fresher)\b',t):return 'entry'
     return 'unknown'
+def deadline_hint(description, today=None):
+    """Only explicit, unambiguous calendar dates; never infer a closing date."""
+    today=today or datetime.now(timezone.utc).date()
+    pattern=r'\b(?:application\s+(?:deadline|closing date)|applications?\s+close(?:s)?|apply\s+(?:by|before)|submit\s+(?:your\s+)?application\s+by)\s*[:\-]?\s*(?:on\s+)?(\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})\b'
+    found={}
+    for m in re.finditer(pattern,description or '',re.I):
+        raw=m.group(1).replace(',','')
+        for fmt in ('%Y-%m-%d','%d %B %Y','%d %b %Y','%B %d %Y','%b %d %Y'):
+            try:
+                day=datetime.strptime(raw,fmt).date()
+            except ValueError:continue
+            if 2000<=day.year<=2100:found[day.isoformat()]=m.group(0)
+            break
+    if len(found)!=1:
+        return {'status':'ambiguous' if found else 'unknown','date':None,'evidence':list(found.values())[:5]}
+    date,evidence=next(iter(found.items()))
+    delta=(datetime.fromisoformat(date).date()-today).days
+    # Allow one calendar day for the employer's unspecified timezone.
+    return {'status':'past' if delta< -1 else 'near' if delta<=3 else 'mentioned','date':date,'evidence':[evidence]}
+
+def opportunity_review_flags(job):
+    flags=[]
+    deadline=deadline_hint(job.get('description',''))
+    if deadline['status']=='past':flags.append('Explicit application deadline appears past; verify current listing before applying.')
+    if deadline['status']=='ambiguous':flags.append('Conflicting application deadlines; verify the official listing.')
+    return flags
+
 def enrich(j,p):
     j=dict(j)
     if not title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))[0]:return None
@@ -165,7 +192,10 @@ def enrich(j,p):
     from app import skills_in
     evidence={skill.casefold() for skill in skills_in(p.get('evidence',''))}
     j['evidence_skills']=[skill for skill in j.get('matched',[]) if skill.casefold() in evidence]
-    j['review_flags']=[]
+    j['deadline_hint']=deadline_hint(j.get('description',''))
+    j['review_flags']=opportunity_review_flags(j)
+    if j['level_hint']=='experienced' and candidate_years is not None and candidate_years<2:
+        j['review_flags'].append('Experienced title with limited candidate experience; verify requirements.')
     if re.search(r'\b(?:pay (?:a |the )?(?:registration|application|training) fee|send money|wire funds)\b',j.get('description',''),re.I):
         j['review_flags'].append('Payment language detected. Verify the employer and never pay to apply.')
     score=j.get('score')
@@ -257,7 +287,8 @@ def fit_warnings(job,profile):
     """Recheck historical queue against current settings without deleting it."""
     if not job.get('title'):return []
     p=Profile.model_validate(profile).model_dump()
-    problems=list(job.get('review_flags',[]))
+    problems=[flag for flag in job.get('review_flags',[]) if not flag.startswith(('Explicit application deadline','Conflicting application deadlines'))]
+    problems.extend(opportunity_review_flags(job))
     ok,_,reason=title_fit(job['title'],p['role'],p['technical_only'])
     if not ok:problems.append(reason)
     if p['location'] and not location_fit(job.get('location',''),p['location']):problems.append('Location preference not confirmed')
@@ -267,6 +298,7 @@ def fit_warnings(job,profile):
     actual=level_hint(job['title'],job.get('description',''))
     if job.get('employment_type')=='Intern' and actual!='experienced':actual='intern'
     if actual=='unknown' and years is not None and years>=2:actual='experienced'
+    if actual=='experienced' and p['experience_years'] is not None and p['experience_years']<2:problems.append('Experienced title with limited candidate experience; verify requirements.')
     if p['level']=='early' and actual not in ('entry','intern') or p['level'] not in ('any','early') and actual!=p['level']:problems.append('Role seniority does not match')
     if p['min_monthly_inr']:
         salary=salary_monthly(job.get('description',''))
@@ -274,7 +306,7 @@ def fit_warnings(job,profile):
     from discovery import graduation_hint
     if graduation_hint(job.get('description',''),p['graduation_year'])['status']=='review':problems.append('Graduation cohort requires review')
     if p['minimum_match'] and (job.get('score') or 0)<p['minimum_match']:problems.append('Saved match score below current threshold')
-    return problems
+    return list(dict.fromkeys(problems))
 
 SCAN_CANCEL=threading.Event()
 
@@ -306,7 +338,7 @@ def scan():
         if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
-        eligible.sort(key=lambda j:j['score'] if j.get('score') is not None else -1,reverse=True)
+        eligible.sort(key=lambda j:(bool(j.get('review_flags')) or j.get('graduation_hint',{}).get('status')=='review',-(j['score'] if j.get('score') is not None else -1),j['id']))
         items=eligible[:100]
         with db() as c:
             if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')
