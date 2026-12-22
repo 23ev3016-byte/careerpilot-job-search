@@ -70,3 +70,5 @@ Opt-in encrypted storage of availability, experience, education and HTTPS portfo
 
 ## Shared public opportunity catalogue
 Optional cross-process SQLite cache for public ATS responses, five-minute TTL, bounded entries, projection excludes candidate data, no stale fallback after errors. Per-candidate ranking remains independent; source dashboard distinguishes cached results and shows original response timestamp. Fresh application checks bypass it. Local beta opt-in only, no default shared data. Added unit tests; JS syntax checked, Python execution pending.
+
+Public catalogue verification: 4 isolated Python pytest cases passed with the exact public_catalogue.py blob and expanded test file, including independent subprocess reuse and entry-count eviction. Windows-compatible explicit connection cleanup added. Reserved the shared cache directory name to avoid collision with instance IDs. Cached source diagnostic regression added, not yet executed with full workspace.

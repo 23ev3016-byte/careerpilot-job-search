@@ -10,6 +10,7 @@ from private_auth import password_hash
 
 def validate(root, name):
     if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}',name):raise ValueError('Use a short lowercase instance ID')
+    if name=='public-catalogue':raise ValueError('Reserved instance ID')
     root=Path(root).expanduser().resolve()
     if root==ROOT or ROOT in root.parents:raise ValueError('Instance storage must be outside the source repository')
     target=root/name

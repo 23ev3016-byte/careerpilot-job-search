@@ -27,6 +27,7 @@ def test_isolated_configuration(tmp_path,monkeypatch):
 
 def test_unsafe_names_and_missing_keys(tmp_path):
     with pytest.raises(ValueError):validate(tmp_path,'../escape')
+    with pytest.raises(ValueError):validate(tmp_path,'public-catalogue')
     with pytest.raises(ValueError):provision(tmp_path,'alice',80,'alice-example-password')
     a=provision(tmp_path,'alice',8101,'alice-example-password')
     (a/'library.key').unlink()

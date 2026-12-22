@@ -73,3 +73,5 @@ Outreach regression additions: test_outreach_preflight_never_sends and test_miss
 Added tests/test_answer_memory.py for consent, unsupported fields, ciphertext, expiry, deletion and full workspace clear. JS syntax/ID checks passed; full checkout execution pending.
 
 Added tests/test_public_catalogue.py for cache reuse, projection, expiry, failures, empty responses and refusing unrelated database schemas. JS parsing passed; full execution pending.
+
+Public catalogue module blob dfac03f1498605ec3baf59897c07cc4e1ab548c6; expanded test blob fa7a6cc24e715ed45e25393e193989e5a0a464ca: 4 pytest cases passed on local copies, no live provider calls. Includes independent subprocess reuse and eviction. Source-health cached timestamp and reserved instance ID tests added but full suite not executed. No Windows runtime test claim.
