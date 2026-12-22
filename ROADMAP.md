@@ -9,3 +9,5 @@
 6. Consolidation acceptance gate: rerun the full test suite and new discovery filters on careerpilot-v18-review; inspect final screenshots, verify backup/restore with a synthetic upgrade, and review PR #2 without merging automatically.
 
 7. Validate optional encrypted library in isolated tests and native OS; add version comparison directly from retained text only after verifying retention and migration. Continue advanced longitudinal coaching using opt-in records.
+
+8. Scan checkpoint recovery is implemented for public discovery only; exact resumable multi-agent graph and durable notification delivery remain open. Test interrupted attempts and stale-result preparation gate before release.

@@ -32,3 +32,6 @@ New changes in the consolidation: restore minimum score and location search in d
 
 ## Private library milestone
 Implemented opt-in encrypted extracted resume versions and persistent structure-only interview practice checks; bounded retention and 40-record cap; individual deletion and workspace clear integration. No raw resume binaries, recorded answers or audio stored. Added regression tests; JS syntax checked in connector, Python/API/browser execution pending. Requires a separately configured local key file and cryptography; no key provisioned or personal data saved.
+
+## Scan recovery milestone
+Persist attempt status and processed-board count at each batch. Preserve the previous shortlist when all providers fail and block automated preparation/shortlisting from failed, cancelled or interrupted attempts. Scheduled recovery restarts an interrupted scan from the beginning within existing retry bounds; it does not resume an exact batch or send externally. Prevent clearing the workspace while scanning. Private library expiry maintenance runs even with scheduled discovery off. Regression tests added; Python and Chromium execution pending.

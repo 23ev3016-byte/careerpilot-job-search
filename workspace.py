@@ -239,6 +239,10 @@ def profile(p:Profile):
         put(c,'profile',p.model_dump());audit(c,'profile.saved','Preferences saved; scheduling '+str(p.scheduled))
     return {'ok':True}
 
+def review_scan_ready(c):
+    checkpoint=setting(c,'scan_checkpoint',{})
+    return checkpoint.get('status') not in ('running','interrupted','failed','cancelled') and setting(c,'scan',{}).get('status')!='failed'
+
 def latest_jobs(c):
     ids=setting(c,'latest_job_ids',[])
     if not ids:return []
@@ -287,12 +291,16 @@ def scan():
         boards=list(dict.fromkeys(p['boards']))
         SCAN_CANCEL.clear()
         SCAN_PROGRESS.update(running=True,completed=0,total=len(boards))
+        checkpoint={'status':'running','started':now(),'completed':0,'total':len(boards)}
+        with db() as c:put(c,'scan_checkpoint',checkpoint)
         result={'jobs':[],'fetched':0,'errors':[]}
         for start in range(0,len(boards),8):
             if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
             batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],technical_only=p['technical_only'],limit=8000))
             result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
             SCAN_PROGRESS['completed']=min(start+8,len(boards))
+            checkpoint['completed']=SCAN_PROGRESS['completed']
+            with db() as c:put(c,'scan_checkpoint',checkpoint)
         if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
@@ -300,11 +308,17 @@ def scan():
         items=eligible[:100]
         with db() as c:
             if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')
-            put(c,'latest_job_ids',[j['id'] for j in items])
-            for j in items:
+            failed_boards={e.get('board') for e in result['errors']}
+            responding=[b for b in boards if b not in failed_boards]
+            if responding:put(c,'latest_job_ids',[j['id'] for j in items])
+            for j in items if responding else []:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
             report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             report['status']='failed' if report['boards_succeeded']==0 else 'partial' if result['errors'] else 'complete'
+            report['previous_matches_retained']=not responding and bool(setting(c,'latest_job_ids',[]))
+            if report['previous_matches_retained']:report['note']='All boards failed. Previous matches retained for manual review only; rescan before preparing a queue.'
+            checkpoint.update(status=report['status'],finished=now())
+            put(c,'scan_checkpoint',checkpoint)
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
         if p.get('auto_prepare') and report['boards_succeeded']>0:
             from workflow import prepare_review
@@ -313,6 +327,11 @@ def scan():
                 report['prepared']={'error':'Preparation failed; scan results remain saved'}
             with db() as c:put(c,'scan',report)
         return report
+    except Exception:
+        if 'checkpoint' in locals() and checkpoint['status']=='running':
+            checkpoint.update(status='cancelled' if SCAN_CANCEL.is_set() else 'interrupted',finished=now())
+            with db() as c:put(c,'scan_checkpoint',checkpoint)
+        raise
     finally:
         SCAN_PROGRESS['running']=False
         SCAN_LOCK.release()
@@ -553,9 +572,12 @@ def interview(x:Interview):
 @app.post('/api/workspace/clear')
 def clear(a:Approval):
     if not a.confirm:fail(422,'Confirm deletion')
-    with db() as c:
-        for table in ('outreach','contacts','applications','email_applications','jobs','interviews','private_library','audit','settings'):c.execute('DELETE FROM '+table)
-    google_disconnect();return {'ok':True}
+    if not SCAN_LOCK.acquire(False):fail(409,'Cancel the running scan before deleting workspace data')
+    try:
+        with db() as c:
+            for table in ('outreach','contacts','applications','email_applications','jobs','interviews','private_library','audit','settings'):c.execute('DELETE FROM '+table)
+        google_disconnect();return {'ok':True}
+    finally:SCAN_LOCK.release()
 def worker():
     # Only restore a previously consented refresh token in explicitly opted-in private-server mode.
     if os.environ.get('CAREERPILOT_AUTO_RESTORE')=='1' and os.environ.get('CAREERPILOT_VAULT_KEY_FILE'):
@@ -572,9 +594,12 @@ def worker():
 
 def scheduled_tick():
     """Scan and reply polling are independent; failures are bounded by retry windows."""
+    from library_store import purge
     with db() as c:
+        purge(c)
         p=Profile.model_validate(setting(c,'profile',{})).model_dump()
         s=setting(c,'scan',{})
+        checkpoint=setting(c,'scan_checkpoint',{})
         last_attempt=setting(c,'scheduled_scan_attempt',0)
     if not p['scheduled']:return
     current=time.time()
@@ -583,6 +608,7 @@ def scheduled_tick():
             last=datetime.fromisoformat(s['at']) if s.get('at') else None
             due=last is None or datetime.now(timezone.utc)-last>=timedelta(hours=p['interval_hours'])
             if s.get('status')=='failed':due=last is None or datetime.now(timezone.utc)-last>=timedelta(minutes=15)
+            if checkpoint.get('status') in ('running','interrupted'):due=True
             if due and current-last_attempt>=900:
                 with db() as c:put(c,'scheduled_scan_attempt',current)
                 scan()
@@ -607,7 +633,9 @@ def automation_status():
         p=Profile.model_validate(setting(c,'profile',{}))
         s=setting(c,'scan',{})
         reply=setting(c,'scheduled_reply_result',{})
-    return {'scheduled':p.scheduled,'auto_prepare':p.auto_prepare,'interval_hours':p.interval_hours,
+        checkpoint=setting(c,'scan_checkpoint',{})
+    if checkpoint.get('status')=='running' and not SCAN_LOCK.locked():checkpoint={**checkpoint,'status':'interrupted'}
+    return {'scan_checkpoint':checkpoint,'scheduled':p.scheduled,'auto_prepare':p.auto_prepare,'interval_hours':p.interval_hours,
             'scan_running':SCAN_PROGRESS['running'],'last_scan':s.get('at'),'last_scan_status':s.get('status','unknown'),
             'responding_boards':s.get('boards_succeeded'),'attempted_boards':s.get('boards_attempted'),
             'last_scheduled_reply_check':reply,'google_connected':bool(TOKEN.get('access_token')),

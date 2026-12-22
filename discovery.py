@@ -29,7 +29,8 @@ class Queue(BaseModel):
 @app.post('/api/workspace/shortlist')
 def shortlist(x:Queue):
     with db() as c:
-        from workspace import latest_jobs
+        from workspace import latest_jobs,review_scan_ready
+        if not review_scan_ready(c):return {'added':0,'job_ids':[],'submitted':0,'note':'Rescan before shortlisting retained results.'}
         items=latest_jobs(c)
         from workspace import fit_warnings,Profile
         p=setting(c,'profile',Profile().model_dump())

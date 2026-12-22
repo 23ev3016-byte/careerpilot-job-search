@@ -8,6 +8,7 @@ from advanced import preview
 
 def prepare_review():
     with w.db() as c:
+        if not w.review_scan_ready(c):return {'saved':0,'drafts':0,'sent':0,'submitted':0,'error':'Run a successful scan before preparing a new review queue.'}
         p=w.Profile.model_validate(w.setting(c,'profile',{})).model_dump()
         jobs=w.latest_jobs(c)
         jobs=[j for j in jobs if (j.get('score') or 0)>=max(50,p['minimum_match']) and j.get('graduation_hint',{}).get('status')!='review' and not w.fit_warnings(j,p)]

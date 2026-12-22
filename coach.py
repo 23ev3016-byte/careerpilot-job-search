@@ -43,6 +43,7 @@ def action_center():
         if not profile.get('boards'):items.append({'tab':'profile','label':'Configure company boards','count':None})
         elif not scan.get('at'):items.append({'tab':'discover','label':'Run the first scan','count':None})
         elif scan.get('status')=='failed':items.append({'tab':'discover','label':'No job board responded; check scan errors and retry','count':None})
+        elif not w.review_scan_ready(c):items.append({'tab':'discover','label':'Scan interrupted or in progress; complete a fresh scan before preparing a queue','count':None})
         elif scan.get('status')=='partial':items.append({'tab':'discover','label':'Some job boards failed; review scan report','count':None})
         if uncertain:items.append({'tab':'outreach','label':'Review uncertain delivery attempts in Gmail before retrying','count':uncertain})
         if drafts:items.append({'tab':'outreach','label':'Review prepared email drafts','count':drafts})
