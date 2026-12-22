@@ -29,3 +29,5 @@
 16. Two-process integration test added; run full checkout before accepting local beta isolation. Continue shared catalogue, tenant-scoped services and account lifecycle without exposing the private instance server publicly.
 
 17. Outreach preflight and receipt guard added. Next: verify source invitations and opt-in outreach journey with consent, and bind account identity through all concurrent token operations before public deployment.
+
+18. Reusable career facts memory added with explicit consent, bounded retention and manual restore. No automated screening attestations or submission.

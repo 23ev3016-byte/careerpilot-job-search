@@ -69,3 +69,5 @@ Local instance provisioning tests in tests/test_beta_instance.py; require actual
 2026-12-23: 2 provisioning tests passed in local pytest against exact copied Git blobs (527c4d4, a58f37c, 3f96da6). Covers separate paths/keys, credential rejection, no OAuth inheritance, unsafe names, ports and missing keys. New tests/test_beta_two_process.py is a genuine two-server integration test to run on complete checkout; not executed here.
 
 Outreach regression additions: test_outreach_preflight_never_sends and test_missing_receipt_is_uncertain. No live Gmail calls. Full Python execution pending; changed JavaScript parses successfully.
+
+Added tests/test_answer_memory.py for consent, unsupported fields, ciphertext, expiry, deletion and full workspace clear. JS syntax/ID checks passed; full checkout execution pending.

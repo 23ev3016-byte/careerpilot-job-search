@@ -208,7 +208,7 @@
 <h3>Official application checklist</h3>
 <div id="formRequirements">
 </div>
-<p class="muted">Enter only facts you are comfortable copying into the official employer form. These answers are not stored or submitted.</p>
+<p class="muted">Enter only facts you are comfortable copying into the official employer form. These answers are transient unless you explicitly save selected reusable career facts below. Nothing is submitted.</p>
 <div class="grid2">
 <label>Full name<input id="answerName">
 </label>
@@ -232,7 +232,7 @@
 <label>Cover note<textarea id="answerCover">
 </textarea>
 </label>
-<button id="prepareAnswers" class="primary">Prepare copyable answers</button>
+<details><summary>Remember reusable career facts (optional)</summary><p class="muted">Only availability, experience, education and portfolio are eligible. Do not include private identifiers, sensitive facts or eligibility attestations. Requires a configured encryption key. Review all restored answers for this employer; nothing is automatically applied.</p><label>Retention<select id="answerMemoryDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label><div class="actions"><button type="button" id="saveAnswerMemory">Save these career facts</button><button type="button" id="loadAnswerMemory">Restore saved facts</button><button type="button" id="deleteAnswerMemory">Delete saved facts</button></div><p id="answerMemoryStatus" role="status"></p></details><button id="prepareAnswers" class="primary">Prepare copyable answers</button>
 <textarea id="preparedAnswers" rows="9" readonly>
 </textarea>
 <button id="copyFormAssist" class="secondary">Copy standard fields for browser assistant</button>
@@ -437,7 +437,7 @@
 <section class="panel" id="privacy" hidden>
 <p>Exports include personal notes and contacts. Store them privately. JSON is a snapshot, not a restorable backup. Disconnect Google and forget saved credentials separately in Outreach.</p>
 <div class="actions">
-<button id="export" class="secondary">Export workspace JSON</button>
+<button id="export" class="secondary">Export workspace JSON</button><button id="privacyDeleteAnswers" class="secondary">Delete remembered career facts</button>
 <button id="clear" class="secondary">Delete local workspace data</button>
 </div>
 </section>

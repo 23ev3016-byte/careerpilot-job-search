@@ -56,6 +56,57 @@ def preparation(x:Answers):
     if p.get('name') and not values.get('full_name'):values['full_name']=p['name']
     return {'title':j['title'],'company':j['company'],'answers':values,'fit_warnings':warnings,'note':'Candidate-supplied text only; review before copying. No external submission or persistent answer storage.'}
 
+
+# Reusable, explicitly confirmed non-sensitive career facts only. Do not persist
+# eligibility attestations, salary, contact details, consent or job-specific answers.
+MEMORY_FIELDS={'availability','experience','education','portfolio'}
+MEMORY_ID='screening-answers'
+
+class AnswerMemory(BaseModel):
+    answers:dict[str,str]=Field(default_factory=dict,max_length=4)
+    days:int=30
+    confirm:bool=False
+
+@w.app.get('/api/workspace/answer-memory')
+def answer_memory():
+    from library_store import purge,cipher
+    with w.db() as c:
+        purge(c)
+        row=c.execute("SELECT payload,expires FROM private_library WHERE id=? AND kind='answers'",(MEMORY_ID,)).fetchone()
+    if not row:return {'answers':{},'expires':None}
+    crypt=cipher()
+    try:payload=w.loads(crypt.decrypt(row['payload']))
+    except Exception:w.fail(409,'Saved answers cannot be decrypted; delete them or restore the correct key')
+    return {'answers':payload['answers'],'expires':row['expires']}
+
+@w.app.put('/api/workspace/answer-memory')
+def save_answer_memory(x:AnswerMemory):
+    from library_store import purge,cipher,RETENTION,MAX_RECORDS
+    from datetime import datetime,timedelta,timezone
+    if not x.confirm or x.days not in RETENTION:w.fail(422,'Explicit consent and valid retention required')
+    if set(x.answers)-MEMORY_FIELDS or any(len(v)>500 for v in x.answers.values()):
+        w.fail(422,'Only supported reusable career facts up to 500 characters may be saved')
+    answers={k:v.strip() for k,v in x.answers.items() if v.strip()}
+    if not answers:w.fail(422,'Enter at least one reusable career fact')
+    if 'portfolio' in answers and not w.safe_url(answers['portfolio']):w.fail(422,'Use a valid HTTPS portfolio link')
+    encrypted=cipher().encrypt(w.dumps({'label':'Reusable application facts','answers':answers}).encode())
+    stamp=datetime.now(timezone.utc)
+    expires=(stamp+timedelta(days=x.days)).isoformat()
+    with w.LOCK,w.db() as c:
+        purge(c)
+        exists=c.execute('SELECT 1 FROM private_library WHERE id=?',(MEMORY_ID,)).fetchone()
+        if not exists and c.execute('SELECT COUNT(*) FROM private_library').fetchone()[0]>=MAX_RECORDS:w.fail(409,'Private library full; delete an existing item')
+        c.execute("INSERT INTO private_library(id,kind,created,expires,payload) VALUES(?,'answers',?,?,?) ON CONFLICT(id) DO UPDATE SET created=excluded.created,expires=excluded.expires,payload=excluded.payload",(MEMORY_ID,stamp.isoformat(),expires,encrypted))
+        w.audit(c,'answers.saved','Reusable career facts only')
+    return {'expires':expires,'fields':sorted(answers)}
+
+@w.app.delete('/api/workspace/answer-memory')
+def delete_answer_memory():
+    with w.LOCK,w.db() as c:
+        c.execute("DELETE FROM private_library WHERE id=? AND kind='answers'",(MEMORY_ID,))
+        w.audit(c,'answers.deleted','Reusable career facts')
+    return {'ok':True}
+
 def check_route(job):
     result={'job_id':job['id'],'title':job['title'],'company':job['company'],'route':'unverified','url':None,'email_options':[]}
     try:

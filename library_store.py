@@ -38,7 +38,7 @@ def add_record(kind,payload,days,confirm):
 def listing():
     with w.db() as c:
         purge(c)
-        rows=c.execute('SELECT * FROM private_library ORDER BY created DESC').fetchall()
+        rows=c.execute("SELECT * FROM private_library WHERE kind IN ('resume','practice') ORDER BY created DESC").fetchall()
     try: crypt=cipher()
     except w.HTTPException:
         return {'available':False,'items':[{'id':r['id'],'kind':r['kind'],'created':r['created'],'expires':r['expires'],'locked':True} for r in rows],

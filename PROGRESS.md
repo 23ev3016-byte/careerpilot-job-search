@@ -64,3 +64,6 @@ Provisioning verification: two pytest cases passed on exact Git blob copies of b
 
 ## Outreach readiness and receipt integrity
 Added read-only per-draft readiness checking with the same validation used for explicit send approval (revision, opt-out, limits, parent/thread and current introduction fit). Missing Gmail message ID becomes uncertain, never sent, and cannot be automatically retried. No message sent; new mocked regression tests added. JavaScript syntax passed; full Python tests pending.
+
+## Candidate-confirmed reusable career facts
+Opt-in encrypted storage of availability, experience, education and HTTPS portfolio only. Explicit replacement, expiry, manual restore into blank fields and deletion from form/privacy settings. No contact details, employer-specific answers, eligibility attestations or consent fields are supported by this feature. Free text must still be reviewed for sensitive content. Existing library key and purge/clear controls reused. JS syntax and HTML IDs checked; Python regressions added but not executed.

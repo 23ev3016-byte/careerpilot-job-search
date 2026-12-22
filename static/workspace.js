@@ -60,8 +60,13 @@ $('restoreGoogle').onclick=()=>perform(()=>api('/google/restore','POST',{confirm
 $('forgetGoogle').onclick=()=>perform(async()=>{if(confirm('Remove the remembered Google credential from this workspace?'))await api('/google/forget','POST',{confirm:true})});
 
 let formJob='',formTarget='';
+const memoryFields={availability:'answerAvailability',experience:'answerExperience',education:'answerEducation',portfolio:'answerPortfolio'};
+$('saveAnswerMemory').onclick=async()=>{try{const answers=Object.fromEntries(Object.entries(memoryFields).map(([key,id])=>[key,$(id).value]));if(!confirm('Save only these career facts in encrypted storage, replacing previously saved facts?'))return;const r=await api('/answer-memory','PUT',{answers,days:Number($('answerMemoryDays').value),confirm:true});$('answerMemoryStatus').textContent='Saved until '+new Date(r.expires).toLocaleString()}catch(e){$('answerMemoryStatus').textContent=e.message}};
+$('loadAnswerMemory').onclick=async()=>{const job=formJob;try{const r=await api('/answer-memory');if(job!==formJob||!job)return;if(!r.expires){$('answerMemoryStatus').textContent='No saved facts, or retention expired.';return}if(!confirm('Restore saved facts into the current form? Only blank fields will be filled. Review each fact before copying.'))return;for(const [key,id] of Object.entries(memoryFields))if(!$(id).value.trim()&&r.answers[key])$(id).value=r.answers[key];$('answerMemoryStatus').textContent='Restored into blank fields. Check accuracy and availability.'}catch(e){$('answerMemoryStatus').textContent=e.message}};
+async function deleteAnswerMemory(){if(!confirm('Delete saved reusable career facts? Current form values are unchanged.'))return;try{await api('/answer-memory','DELETE');$('answerMemoryStatus').textContent='Saved facts deleted.';notice('Saved career facts deleted.')}catch(e){notice(e.message)}}
+$('deleteAnswerMemory').onclick=deleteAnswerMemory;$('privacyDeleteAnswers').onclick=deleteAnswerMemory;
 async function openForm(id){
- formJob='';formTarget='';$('formAssist').hidden=false;$('formRequirements').textContent='Checking the official listing…';$('preparedAnswers').value='';
+ formJob='';formTarget='';$('formAssist').hidden=false;$('formRequirements').textContent='Checking the official listing…';$('preparedAnswers').value='';$('answerMemoryStatus').textContent='';
  for(const id of ['answerFirst','answerLast','answerEmail','answerPhone','answerPortfolio','answerAvailability','answerExperience','answerEducation','answerCover'])$(id).value='';
  $('answerName').value=state.profile.name||'';
  const info=await api('/form-checklist?job_id='+encodeURIComponent(id));
