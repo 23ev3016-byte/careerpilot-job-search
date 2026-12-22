@@ -35,3 +35,6 @@ Implemented opt-in encrypted extracted resume versions and persistent structure-
 
 ## Scan recovery milestone
 Persist attempt status and processed-board count at each batch. Preserve the previous shortlist when all providers fail and block automated preparation/shortlisting from failed, cancelled or interrupted attempts. Scheduled recovery restarts an interrupted scan from the beginning within existing retry bounds; it does not resume an exact batch or send externally. Prevent clearing the workspace while scanning. Private library expiry maintenance runs even with scheduled discovery off. Regression tests added; Python and Chromium execution pending.
+
+## Pipeline usability milestone
+Application cards now retain unsaved stage/receipt/deadline/note changes in memory across renders and filters, with original revision conflict checks, explicit discard and close-tab warning. Application list pages are capped at 12 rendered cards. No browser persistent storage for unsaved notes. Snapshot API still returns all history; server-side pagination remains open. Added a Chromium regression step; execution pending. Retained failed-scan matches are identified separately in dashboard metrics.

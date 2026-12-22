@@ -11,3 +11,5 @@
 7. Validate optional encrypted library in isolated tests and native OS; add version comparison directly from retained text only after verifying retention and migration. Continue advanced longitudinal coaching using opt-in records.
 
 8. Scan checkpoint recovery is implemented for public discovery only; exact resumable multi-agent graph and durable notification delivery remain open. Test interrupted attempts and stale-result preparation gate before release.
+
+9. Unsaved pipeline edits survive same-tab renders; server-side paging, cross-session draft storage and more thorough conflict and accessibility checks remain open. Do not persist private draft text in browser localStorage.

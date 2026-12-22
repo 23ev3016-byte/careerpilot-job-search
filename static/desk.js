@@ -79,7 +79,7 @@ function renderDesk(jobs,byId){
   const apps=state.applications, queue=apps.filter(a=>pending.includes(a.status));
   const scheduled=state.interviews.filter(i=>i.status==='created' && Date.parse(i.start)>=Date.now());
   const due=queue.filter(a=>a.deadline && Date.parse(a.deadline+'T00:00:00')<=Date.now()+week);
-  const good=jobs.filter(j=>j.score>=75 && !j.review_flags?.length && j.graduation_hint?.status!=='review');
+  const good=state.scan.previous_matches_retained||['running','interrupted','failed','cancelled'].includes(state.scan_checkpoint?.status)?[]:jobs.filter(j=>j.score>=75 && !j.review_flags?.length && j.graduation_hint?.status!=='review');
   const result=outcomes(apps);
   const replies=[...state.outreach,...state.email_applications].filter(o=>o.provider_id && o.status==='replied');
   const follow=state.outreach.filter(o=>o.kind==='followup' && o.status==='draft');
@@ -91,7 +91,7 @@ function renderDesk(jobs,byId){
   $('next').onclick=()=>tab(setup?'profile':'discover');
   $('metrics').replaceChildren();
   for(const [label,value,id,hint] of [
-    ['Latest matches',jobs.length,'discover','Current scan shortlist'],
+    [state.scan.previous_matches_retained?'Retained matches':'Latest matches',jobs.length,'discover',state.scan.previous_matches_retained?'Last successful shortlist; rescan before preparation':'Current scan shortlist'],
     ['Strong matches',good.length,'discover','Score ≥75 without a cohort flag. Verify eligibility.'],
     ['Awaiting review',queue.length,'applications','Saved through approval'],
     ['With receipt',result.total,'applications','Recorded confirmations including Gmail send IDs'],
@@ -174,7 +174,9 @@ function parseSavedFilter(raw){
     return [values[0],mode,score];
   }catch{return null}
 }
-let pageIndex=0;
+let pageIndex=0,appPage=0;
+const appEdits=new Map();
+window.addEventListener('beforeunload',e=>{if(appEdits.size){e.preventDefault();e.returnValue='';}});
 function bindLists(jobs,listJobs,listApps,byId){
   const matches=(j,q)=>j && (j.title+' '+j.company).toLowerCase().includes(q.value.trim().toLowerCase());
   function show(){
@@ -202,10 +204,16 @@ function bindLists(jobs,listJobs,listApps,byId){
   show();
   const draw=()=>{
     const rows=state.applications.filter(a=>matches(byId[a.job_id],$('appQuery'))&&(!$('stage').value||a.status===$('stage').value));
-    listApps(rows);
+    const size=12;
+    appPage=Math.min(appPage,Math.max(0,Math.ceil(rows.length/size)-1));
+    const start=appPage*size,pager=$('appPages');
+    pager.replaceChildren(el('span',rows.length?(start+1)+'–'+Math.min(start+size,rows.length)+' of '+rows.length:'No applications match'));
+    if(start)pager.append(action('Previous applications',()=>{appPage--;draw()}));
+    if(start+size<rows.length)pager.append(action('Next applications',()=>{appPage++;draw()}));
+    listApps(rows.slice(start,start+size));
     if(!rows.length)$('apps').append(el('p','No applications here. Save a discovery or adjust your filters.'));
   };
-  $('appQuery').oninput=$('stage').onchange=draw;
+  $('appQuery').oninput=$('stage').onchange=()=>{appPage=0;draw()};
   draw();
 }
 for(const stage of appStatus)$('stage').append(el('option',stage));
@@ -231,8 +239,24 @@ function applicationCard(card,a,select,receipt){
     label.append(input);
     card.append(label);
   }
-  card.append(btn('Update status',()=>api('/application','POST',{job_id:a.job_id,status:select.value,
-    expected_updated:a.updated,receipt:receipt.value,deadline:deadline.value,notes:notes.value})),journal);
+  const saved={status:a.status,receipt:a.receipt||'',deadline:a.deadline||'',notes:a.notes||'',expected_updated:a.updated};
+  const previous=appEdits.get(a.job_id);
+  if(previous){select.value=previous.status;receipt.value=previous.receipt;deadline.value=previous.deadline;notes.value=previous.notes}
+  const status=el('p');status.setAttribute('role','status');
+  const discard=action('Discard unsaved edits',()=>{appEdits.delete(a.job_id);render()});
+  const update=btn('Update status',async()=>{
+    const draft=appEdits.get(a.job_id)||saved;
+    if(draft.expected_updated!==a.updated)throw Error('Server record changed. Discard the local edits and review the latest record before editing again.');
+    await api('/application','POST',{job_id:a.job_id,...draft});
+    if(appEdits.get(a.job_id)===draft)appEdits.delete(a.job_id);
+  });
+  function indicate(){const draft=appEdits.get(a.job_id),conflict=!!draft&&draft.expected_updated!==a.updated;status.textContent=conflict?'Server record changed. Discard local edits and review the latest version.':draft?'Unsaved edits in this tab.':'';update.disabled=conflict;discard.hidden=!draft}
+  for(const input of [select,receipt,deadline,notes])input.addEventListener('input',()=>{
+    const draft={status:select.value,receipt:receipt.value,deadline:deadline.value,notes:notes.value,expected_updated:appEdits.get(a.job_id)?.expected_updated??a.updated};
+    if(JSON.stringify(draft)===JSON.stringify(saved))appEdits.delete(a.job_id);else appEdits.set(a.job_id,draft);
+    indicate();
+  });
+  indicate();card.append(update,discard,status,journal);
   lane.append(card);
 }
 $('cancel').onclick=async()=>{

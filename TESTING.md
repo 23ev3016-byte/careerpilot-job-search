@@ -45,3 +45,5 @@ The preceding results belong to Codex commit 161d0ecbb6cb1347142a97ee11765dc6dec
 Private library regression test added: tests/test_private_library.py. Verify consent, encryption, exact text download, expiry, locked-key deletion and practice records. Not executed in this connector session.
 
 New recovery tests: tests/test_scan_recovery.py (retained matches, gated preparation, interrupted attempt detection and scheduled retry). Not yet executed on consolidated branch.
+
+Pipeline draft preservation and paging: JavaScript syntax and control reference checks performed. Browser test now checks note survives filtering away and back; full browser run pending.
