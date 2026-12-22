@@ -53,3 +53,5 @@ Six isolated pytest cases passed (four for library_store.py and two for pipeline
 
 ## Additional role-family development checks
 Local Python execution of extracted title_fit rules on 44 authored cases: baseline 29/44 correct, revised 44/44 correct. These examples informed the rule changes; do not report this as out-of-sample accuracy. Added tests/test_role_family_development.py for full suite. No claim about eligibility, hiring outcomes, or independent real-world precision.
+
+Guided setup: JS syntax and four pure literal comparison checks passed (C++, C#, duplicate terms, case-insensitive matches, word boundaries). Full resume-to-scan and mobile onboarding browser journey pending.

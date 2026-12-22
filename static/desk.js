@@ -63,6 +63,7 @@ function tab(id){
   $('heading').focus({preventScroll:true});
   history.replaceState(null,'','#'+id);
   window.scrollTo(0,0);
+  if(id==='profile')updateSetupProgress();
   if(id==='analytics')summarize();
   if(id==='home')loadActions().catch(e=>notice(e.message));
 }
@@ -84,10 +85,10 @@ function renderDesk(jobs,byId){
   const replies=[...state.outreach,...state.email_applications].filter(o=>o.provider_id && o.status==='replied');
   const follow=state.outreach.filter(o=>o.kind==='followup' && o.status==='draft');
   $('welcome').textContent=state.profile.name?'Welcome back, '+state.profile.name:'Your next move';
-  const setup=!state.profile.boards.length;
-  $('summary').textContent=setup?'Add your skills, target roles and company boards to start matching.':
+  const setup=!state.profile.boards.length||!state.profile.skills.length||!state.profile.role.trim();
+  $('summary').textContent=setup?'Start with your resume and target role. We will help configure search sources and find suitable opportunities.':
     'Scheduled scans '+(state.profile.scheduled?'on':'off')+' · Last scan '+(state.scan.status||'not run')+' · Google '+(state.google?'connected':'disconnected');
-  $('next').textContent=setup?'Set up profile →':'Discover jobs →';
+  $('next').textContent=setup?'Start my job search →':'Discover jobs →';
   $('next').onclick=()=>tab(setup?'profile':'discover');
   $('metrics').replaceChildren();
   for(const [label,value,id,hint] of [
@@ -439,4 +440,42 @@ $('librarySave').onclick=async()=>{
     const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Could not save private version');
     await showPrivateLibrary('resume',root);
   }catch(e){root.textContent=e.message}finally{button.disabled=false}
+};
+
+function updateSetupProgress(){
+  const steps=[['1 · Resume & skills',split($('skills').value).length>0],['2 · Target role',!!$('role').value.trim()],['3 · Search sources',!!$('boards').value.trim()]];
+  $('setupProgress').replaceChildren(...steps.map(([label,done])=>el('span',(done?'Done: ':'Pending: ')+label)));
+}
+for(const id of ['skills','role','boards'])$(id).addEventListener('input',updateSetupProgress);
+async function setupSources(){
+  if($('boards').value.trim())return;
+  const [starter,expanded,ashby]=await Promise.all([api('/board-directory'),api('/expanded-boards'),api('/ashby-boards')]);
+  const groups=[starter,expanded.filter(x=>x.board.startsWith('greenhouse:')),expanded.filter(x=>x.board.startsWith('lever:')),ashby],selected=new Set();
+  for(let i=0;i<Math.max(...groups.map(g=>g.length));i++)for(const g of groups)if(g[i]&&selected.size<120)selected.add(g[i].board);
+  if(!$('boards').value.trim())$('boards').value=[...selected].join('\n');
+  updateSetupProgress();
+}
+$('setupSources').onclick=async()=>{
+  const b=$('setupSources');b.disabled=true;
+  try{await setupSources();$('setupResult').textContent='Search sources ready. Review or edit them before scanning.'}
+  catch(e){$('setupResult').textContent=e.message}finally{b.disabled=false}
+};
+function compareSkillMentions(skills,jd){
+  const seen=new Set(),unique=[];
+  for(const value of skills){const s=value.trim(),key=s.toLowerCase();if(s&&!seen.has(key)){seen.add(key);unique.push(s)}}
+  const found=unique.filter(s=>new RegExp('(^|[^\\w+])'+s.replace(/[.*+?^\${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\w+])','i').test(jd));
+  return {found,other:unique.filter(s=>!found.includes(s))};
+}
+$('checkJD').onclick=()=>{
+  const jd=$('setupJD').value.trim(),skills=split($('skills').value),root=$('jdResult');
+  if(!jd||!skills.length){root.textContent='Add a job description and review your resume skills first.';return}
+  const result=compareSkillMentions(skills,jd);
+  root.replaceChildren(el('p','Your stated skills mentioned in this description: '+(result.found.join(', ')||'None detected')),el('p','Your other stated skills: '+(result.other.join(', ')||'None')),el('p','Literal mentions only; not verified eligibility or an ATS prediction.'));
+};
+$('setupFind').onclick=async()=>{
+  const b=$('setupFind'),result=$('setupResult');
+  if(!split($('skills').value).length||!$('role').value.trim()){result.textContent='Review your resume skills and enter a target role first.';return}
+  b.disabled=true;result.textContent='Saving your profile and preparing search sources…';
+  try{await setupSources();await api('/profile','PUT',profileFromForm());await refresh();tab('discover');$('scan').click();result.textContent='Settings saved. Review scan progress in Discover.'}
+  catch(e){result.textContent=e.message}finally{b.disabled=false}
 };

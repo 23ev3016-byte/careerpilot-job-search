@@ -87,7 +87,7 @@
 </div>
 </section>
 <section class="panel" id="profile" hidden>
-<h2>Candidate & discovery settings</h2>
+<h2>Set up your job search</h2><p class="muted">Upload a resume, review your skills, choose a target role and location, then find opportunities. Nothing is sent to employers.</p><div id="setupProgress" class="setup-progress" aria-live="polite"></div>
 <div class="grid2">
 <div>
 <form id="upload">
@@ -112,9 +112,9 @@
 <p class="muted">Exclude unrelated compliance, recruiting, finance and sales roles unless their title clearly identifies a technical job. Disable for non-technical careers.</p>
 <label>Location alternatives<input id="location">
 </label>
-<label>Public ATS boards (one per line; e.g. greenhouse:stripe)<textarea id="boards">
+<details><summary>Search sources and advanced board settings</summary><p class="muted">Starter boards are public ATS identifiers, not verified vacancies. Each scan reports provider failures.</p><button type="button" id="setupSources">Load starter sources</button><label>Public ATS boards (one per line; e.g. greenhouse:stripe)<textarea id="boards">
 </textarea>
-</label>
+</label></details>
 <details>
 <summary>Eligibility & automation</summary>
 <label>Minimum monthly INR (unknown salary excluded when set)<input id="salary" type="number" min="0">
@@ -142,7 +142,7 @@
 </details>
 </div>
 </div>
-<button class="primary" id="save">Save settings</button>
+<details><summary>Compare a target job description</summary><label>Job description (optional; not stored)<textarea id="setupJD" maxlength="16000" rows="6" placeholder="Paste the target job description"></textarea></label><button type="button" id="checkJD">Compare with my skills</button><div id="jdResult" role="status"></div></details><div class="actions"><button id="save">Save settings</button><button class="primary" id="setupFind">Save &amp; find opportunities</button></div><p id="setupResult" role="status"></p>
 </section>
 <section class="panel" id="discover" hidden>
 <h2>Company & job intelligence</h2>

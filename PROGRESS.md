@@ -44,3 +44,6 @@ Fixed Docker source copy to include both new server modules; added query-bound a
 
 ## Role matching development benchmark
 44 synthetic title/target pairs covering chip, embedded, electrical, software, cloud, security, data and AI. Extracted existing Python title rules: 20 TP, 5 FP, 10 FN, 9 TN. After rule corrections: 30 TP, 0 FP, 0 FN, 14 TN on the same development cases. Rules now recognize specialized technical families without requiring Engineer in the title, avoid generic systems engineer/cloud overlap and block explicitly sales/store roles in technical-only mode. Firmware-only titles do not match a software-only target unless software is explicit; choose embedded as another target to include them. These are authored synthetic development cases, not independent evidence or a live recruiting benchmark. Added parameterized regression cases; full branch execution still pending.
+
+## Competitive product onboarding milestone
+Guided candidate setup, resume-skill review, role/source progress, bounded starter boards when no sources exist, and Save & find using existing scanner. Optional transient literal JD skill comparison. Existing profile and manual settings retained; no inferred skills added. Scheduling and Gmail permissions remain explicit. JavaScript syntax, control ID check and four pure comparison cases passed; browser integration pending.
