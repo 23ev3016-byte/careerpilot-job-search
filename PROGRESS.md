@@ -61,3 +61,6 @@ Added bounded per-configured-board completed-scan diagnostics, response/failure 
 Added separate authenticated loopback instance provisioning, per-instance DB and keys, no inherited OAuth or auto-restore. Existing single-user server unchanged. Unit tests added; not executed yet. This is not public multi-user SaaS or OS-level tenant isolation. No paid services.
 
 Provisioning verification: two pytest cases passed on exact Git blob copies of beta_instance.py, private_auth.py and test_beta_instance.py. Added actual two-process loopback integration regression for auth, same-origin rejection, profile, application notes and encrypted record isolation. Full subprocess test not executed in connector; private repo executable checkout unavailable.
+
+## Outreach readiness and receipt integrity
+Added read-only per-draft readiness checking with the same validation used for explicit send approval (revision, opt-out, limits, parent/thread and current introduction fit). Missing Gmail message ID becomes uncertain, never sent, and cannot be automatically retried. No message sent; new mocked regression tests added. JavaScript syntax passed; full Python tests pending.

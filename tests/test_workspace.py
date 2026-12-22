@@ -140,3 +140,24 @@ def test_rolling_activity(client):
     assert totals['7']==totals['1']
     assert totals['7']['applied_with_receipt']==totals['7']['offer_stage']==1
     assert totals['1']['outreach_drafts_created']==0
+
+
+def test_outreach_preflight_never_sends(client):
+    d=draft(client)
+    with patch('workspace.google') as g:
+        result=client.get('/api/workspace/outreach/'+d['id']+'/preflight').json()
+        assert not result['ready'] and not result['sent']
+        assert 'Connect' in result['message']
+        assert result['revision']==d['revision']
+        g.assert_not_called()
+    client.post('/api/workspace/contact/hr@example.com/optout',json={})
+    assert 'opted out' in client.get('/api/workspace/outreach/'+d['id']+'/preflight').json()['message']
+
+def test_missing_receipt_is_uncertain(client):
+    d=draft(client)
+    with patch('workspace.access',return_value='token'),patch('workspace.google',return_value={}) as g:
+        body={'confirm':True,'revision':d['revision']}
+        assert client.post('/api/workspace/outreach/'+d['id']+'/send',json=body).status_code==502
+        assert client.get('/api/workspace').json()['outreach'][0]['status']=='unknown'
+        assert client.post('/api/workspace/outreach/'+d['id']+'/send',json=body).status_code==409
+        g.assert_called_once()

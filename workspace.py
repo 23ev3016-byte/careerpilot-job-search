@@ -560,15 +560,43 @@ def access():
 def google(method,url,**kwargs):
     r=requests.request(method,url,headers={'Authorization':'Bearer '+access()},timeout=20,**kwargs)
     r.raise_for_status();return r.json()
+def outreach_preflight(c,i,revision=None):
+    r=c.execute('SELECT o.*,c.optout FROM outreach o JOIN contacts c ON o.email=c.email WHERE o.id=?',(i,)).fetchone()
+    if not r or r['status']!='draft' or r['optout'] or (revision is not None and revision!=digest(r)):
+        return r,409,'Draft changed, already sent, or recipient opted out'
+    cutoff=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat()
+    if c.execute("SELECT COUNT(*) n FROM outreach WHERE status IN ('sending','sent','replied','unknown') AND COALESCE(sent,created)>=?",(cutoff,)).fetchone()['n']>=5:
+        return r,429,'Five sends per rolling day maximum'
+    cutoff=(datetime.now(timezone.utc)-timedelta(days=7)).isoformat()
+    if r['kind']!='reply' and c.execute("SELECT id FROM outreach WHERE email=? AND id<>? AND status IN ('sending','unknown','sent','replied') AND COALESCE(sent,created)>=?",(r['email'],i,cutoff)).fetchone():
+        return r,429,'At most one unsolicited email per contact per week'
+    if r['kind']=='introduction':
+        job=c.execute('SELECT data FROM jobs WHERE id=?',(r['job_id'],)).fetchone()
+        if not job:return r,409,'Job record unavailable; review the employer listing'
+        flags=fit_warnings(loads(job['data']),setting(c,'profile',{}))
+        if flags:return r,409,'Review job fit before sending: '+flags[0]
+    if r['kind']=='reply' and (not r['thread'] or not r['message_id']):
+        return r,409,'Missing verified inbound reply metadata'
+    if r['parent']:
+        parent=c.execute('SELECT * FROM outreach WHERE id=?',(r['parent'],)).fetchone()
+        if not parent or parent['status']!='sent' or not parent['thread'] or not parent['message_id']:
+            return r,409,'Parent email cannot be followed up safely'
+    return r,200,'Local checks passed; verify current listing and exact message before approving'
+
+@app.get('/api/workspace/outreach/{i}/preflight')
+def check_outreach(i:str):
+    with db() as c:
+        row,code,message=outreach_preflight(c,i)
+        if row is None:fail(404,'Unknown draft')
+        return {'ready':code==200 and bool(TOKEN.get('access_token')),'message':message if code!=200 or TOKEN.get('access_token') else 'Connect your own Google account before sending. '+message,'revision':digest(row),'sent':False}
+
 @app.post('/api/workspace/outreach/{i}/send')
 def send(i:str,a:Approval):
     if not a.confirm:fail(422,'Explicit approval required')
     access()
     with LOCK,db() as c:
-        r=c.execute('SELECT o.*,c.optout FROM outreach o JOIN contacts c ON o.email=c.email WHERE o.id=?',(i,)).fetchone()
-        if not r or r['status']!='draft' or r['optout'] or a.revision!=digest(r):fail(409,'Draft changed, already sent, or recipient opted out')
-        if c.execute("SELECT COUNT(*) n FROM outreach WHERE status IN ('sending','sent','replied','unknown') AND COALESCE(sent,created)>=?",((datetime.now(timezone.utc)-timedelta(days=1)).isoformat(),)).fetchone()['n']>=5:fail(429,'Five sends per rolling day maximum')
-        if r['kind']!='reply' and c.execute("SELECT id FROM outreach WHERE email=? AND id<>? AND status IN ('sending','unknown','sent','replied') AND COALESCE(sent,created)>=?",(r['email'],i,(datetime.now(timezone.utc)-timedelta(days=7)).isoformat())).fetchone():fail(429,'At most one unsolicited email per contact per week')
+        r,code,message=outreach_preflight(c,i,a.revision)
+        if code!=200:fail(code,message)
         msg=EmailMessage();msg['To']=r['email'];msg['Subject']=r['subject'];msg.set_content(r['body'])
         data={}
         if r['kind']=='reply':
@@ -583,6 +611,7 @@ def send(i:str,a:Approval):
         audit(c,'outreach.approved',i)
     try:
         g=google('POST',GMAIL+'/messages/send',json=data)
+        if not isinstance(g,dict) or not isinstance(g.get('id'),str) or not g['id'].strip():raise ValueError('Missing Gmail message receipt')
     except Exception:
         with db() as c:c.execute("UPDATE outreach SET status='unknown' WHERE id=?",(i,));audit(c,'outreach.unknown',i)
         fail(502,'Send outcome uncertain; check Sent mail manually. Automatic retry blocked.')
