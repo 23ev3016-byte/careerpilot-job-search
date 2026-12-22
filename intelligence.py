@@ -31,6 +31,7 @@ def decision_brief():
     with w.db() as c:
         p=w.Profile.model_validate(w.setting(c,'profile',{}))
         ids=set(w.setting(c,'latest_job_ids',[]))
+        ready=w.review_scan_ready(c)
         applications={row['job_id']:row['status'] for row in c.execute('SELECT job_id,status FROM applications')}
         attempted={row['job_id'] for row in c.execute('SELECT job_id FROM email_applications')}
         jobs=[w.loads(row['data']) for row in c.execute('SELECT data FROM jobs')]
@@ -48,6 +49,9 @@ def decision_brief():
         if not job.get('salary'):warnings.append('Compensation unconfirmed')
         if status and status not in ('Saved','Preparing','Ready for review','Approved for application') or job['id'] in attempted:
             action='Track existing application'
+        elif not ready:
+            action='Rescan before preparing review queue'
+            warnings.append('Last scan did not complete successfully; retained results are for manual review only')
         elif score<max(50,p.minimum_match) or grad.get('status')=='review' or w.fit_warnings(job,p.model_dump()):
             action='Review fit before shortlisting'
         else:action='Prepare application for review'

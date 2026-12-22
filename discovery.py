@@ -29,13 +29,13 @@ class Queue(BaseModel):
 @app.post('/api/workspace/shortlist')
 def shortlist(x:Queue):
     with db() as c:
-        from workspace import latest_jobs,review_scan_ready
+        from workspace import latest_jobs,review_scan_ready,opportunity_order
         if not review_scan_ready(c):return {'added':0,'job_ids':[],'submitted':0,'note':'Rescan before shortlisting retained results.'}
         items=latest_jobs(c)
         from workspace import fit_warnings,Profile
         p=setting(c,'profile',Profile().model_dump())
         items=[j for j in items if j.get('score') is not None and j['score']>=x.threshold and not fit_warnings(j,p)]
-        items.sort(key=lambda j:(-j['score'],j['id']))
+        items.sort(key=opportunity_order)
         added=[]
         for j in items:
             if len(added)>=x.limit:break

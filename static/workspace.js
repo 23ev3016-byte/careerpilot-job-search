@@ -13,7 +13,15 @@ function card(){const d=el('article');d.className='job';return d}
 function hydrate(){const p=state.profile;renderPortalLinks(p);for(const k of ['name','role','location','evidence','level'])$(k).value=p[k];$('skills').value=p.skills.join(', ');$('targetSkills').value=(p.target_skills||[]).join(', ');$('boards').value=p.boards.join('\n');$('salary').value=p.min_monthly_inr;$('interval').value=p.interval_hours;$('scheduled').checked=p.scheduled;$('experienceYears').value=p.experience_years??'';$('graduationYear').value=p.graduation_year??'';$('minimumMatch').value=p.minimum_match??0;$('autoPrepare').checked=!!p.auto_prepare;$('technicalOnly').checked=p.technical_only!==false}
 function options(id,items,placeholder){const node=$(id),old=node.value;node.replaceChildren();const empty=el('option',placeholder);empty.value='';node.append(empty);for(const [v,t] of items){const o=el('option',t);o.value=v;node.append(o)}if(items.some(x=>x[0]===old))node.value=old}
 const appStatus=['Saved','Preparing','Ready for review','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn','Not a fit'];
+function renderSourceHealth(){
+ const root=$('sourceHealth'),query=$('sourceHealthFilter').value.trim().toLowerCase(),health=state?.source_health||{};
+ const rows=(state?.profile.boards||[]).filter(b=>b.includes(query));root.replaceChildren();
+ for(const b of rows){const item=health[b];root.append(el('p',b+' — '+(!item?'Not checked yet':item.status==='responded'?'Responded · '+item.eligible_in_response+' eligible returned':'Failed · '+item.consecutive_failures+' consecutive failures')+(item?.last_success?' · Last success '+new Date(item.last_success).toLocaleString():'')))}
+ if(!rows.length)root.textContent='No configured sources match.';
+}
+$('sourceHealthFilter').oninput=renderSourceHealth;
 function render(){
+ renderSourceHealth();
  const latest=new Set(state.latest_job_ids||[]), currentJobs=state.jobs.filter(j=>latest.has(j.id));const savedIds=new Set(state.applications.map(a=>a.job_id));options('coachJob',state.jobs.filter(j=>latest.has(j.id)||savedIds.has(j.id)).map(j=>[j.id,j.company+' — '+j.title]),'Choose a job'); const byId=Object.fromEntries(state.jobs.map(j=>[j.id,j]));renderDesk(currentJobs,byId);
  $('scanreport').textContent=state.scan.at?('Fetched: '+state.scan.fetched+' · Showing: '+currentJobs.length+' · Eligible before limit: '+(state.scan.eligible_matches??'not recorded')+' · Boards responding: '+(state.scan.boards_succeeded??'?')+'/'+(state.scan.boards_attempted??'?')+' · Board errors: '+state.scan.errors.length+'\n'+state.scan.errors.map(e=>e.board+': '+e.error).join('\n')+'\nLast scan: '+new Date(state.scan.at).toLocaleString()+'\n'+(state.scan.note||'')):'No scan yet.';
  $('respondingBoards').textContent=(state.scan.responding_boards||[]).join(' · ')||'No responding-board details recorded yet.';

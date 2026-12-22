@@ -53,3 +53,6 @@ Made seniority, experience and graduation preferences visible in candidate setup
 
 ## JD-driven ranking preferences
 Users can explicitly select literal JD overlap from confirmed candidate skills, edit preferred skill names, and save preferences without persisting full JD text. API rejects unconfirmed preferred skills. Target overlap adds at most 15 ranking-only points, separate from the displayed score, and review flags always sort last. Python tests added; JavaScript parsing and four targeted filter checks passed. Full application tests pending for this head.
+
+## Source reliability and consistent review priorities
+Added bounded per-configured-board completed-scan diagnostics, response/failure distinction, last successful response, consecutive failures and filtered eligible counts. Accessible collapsible source panel with search. Review preparation and shortlist use the same JD priority ranking; decision brief explicitly gates retained failed scans. Added synthetic source-health regression. JavaScript syntax and literal ID checks passed; full Python/browser execution pending.

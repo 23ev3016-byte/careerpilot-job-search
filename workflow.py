@@ -12,7 +12,7 @@ def prepare_review():
         p=w.Profile.model_validate(w.setting(c,'profile',{})).model_dump()
         jobs=w.latest_jobs(c)
         jobs=[j for j in jobs if (j.get('score') or 0)>=max(50,p['minimum_match']) and j.get('graduation_hint',{}).get('status')!='review' and not w.fit_warnings(j,p)]
-        jobs.sort(key=lambda j:(-j['score'],j['id']))
+        jobs.sort(key=w.opportunity_order)
         saved=0;drafts=0;used=set()
         for j in jobs[:10]:
             c.execute("INSERT OR IGNORE INTO applications(job_id,status,receipt,updated) VALUES(?,'Saved','',?)",(j['id'],w.now()))

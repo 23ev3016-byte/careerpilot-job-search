@@ -61,3 +61,5 @@ The browser smoke test now uses guided setup, a user-selected fixture board, JD 
 Deadline and seniority cases added in tests/test_opportunity_deadlines.py; no Python suite execution claimed for this change. JS syntax and literal ID checks performed. Re-run browser smoke and filter tests, then validate explicit deadlines against a consented live listing sample.
 
 Added tests/test_target_priority.py for profile validation and priority/score separation. Connector executed four targeted JavaScript sorting/filter checks (JD priority, flagged-last, score threshold, no target). Full Python/browser tests not executed for this commit.
+
+Added tests/test_source_health.py. Distinguishes a responding source with zero eligible returned results from a failed source. No provider coverage or uptime guarantee. JS syntax checked; Python suite pending.

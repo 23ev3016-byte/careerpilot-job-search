@@ -277,7 +277,7 @@ def state():
             'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
         for r in c.execute('SELECT * FROM transitions ORDER BY id'):
             applications[r['job_id']]['history'].append(dict(r))
-        return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     supplied={s.strip().casefold():s.strip() for s in p.skills if s.strip()}
@@ -310,7 +310,7 @@ def fit_warnings(job,profile):
     """Recheck historical queue against current settings without deleting it."""
     if not job.get('title'):return []
     p=Profile.model_validate(profile).model_dump()
-    problems=[flag for flag in job.get('review_flags',[]) if not flag.startswith(('Explicit application deadline','Conflicting application deadlines'))]
+    problems=[flag for flag in job.get('review_flags',[]) if not flag.startswith(('Explicit application deadline','Conflicting application deadlines','Experienced title with limited candidate experience'))]
     problems.extend(opportunity_review_flags(job))
     ok,_,reason=title_fit(job['title'],p['role'],p['technical_only'])
     if not ok:problems.append(reason)
@@ -338,6 +338,23 @@ def cancel_scan():
     if not SCAN_PROGRESS['running']:fail(409,'No active scan')
     SCAN_CANCEL.set()
     return {'requested':True}
+
+def update_source_health(previous,boards,errors,eligible,stamp):
+    """Bounded diagnostic history for configured public boards; counts after fit filters."""
+    failed={e.get('board') for e in errors}
+    counts={}
+    for job in eligible:
+        board=job.get('source','')+':'+job.get('company','')
+        counts[board]=counts.get(board,0)+1
+    out={}
+    for board in boards:
+        old=previous.get(board,{})
+        ok=board not in failed
+        out[board]={'last_attempt':stamp,'status':'responded' if ok else 'failed',
+                    'last_success':stamp if ok else old.get('last_success'),
+                    'consecutive_failures':0 if ok else old.get('consecutive_failures',0)+1,
+                    'eligible_in_response':counts.get(board,0) if ok else None}
+    return out
 
 def scan():
     if not SCAN_LOCK.acquire(False):fail(409,'Scan already running')
@@ -376,6 +393,7 @@ def scan():
             if report['previous_matches_retained']:report['note']='All boards failed. Previous matches retained for manual review only; rescan before preparing a queue.'
             checkpoint.update(status=report['status'],finished=now())
             put(c,'scan_checkpoint',checkpoint)
+            put(c,'source_health',update_source_health(setting(c,'source_health',{}),boards,result['errors'],eligible,report['at']))
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
         if p.get('auto_prepare') and report['boards_succeeded']>0:
             from workflow import prepare_review
