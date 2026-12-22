@@ -1,6 +1,15 @@
 'use strict';
 const $=id=>document.getElementById(id), split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
 let state=null,current='profile';
+// In account mode, bind each request to the account that loaded this page.
+const plainFetch=window.fetch.bind(window);
+window.fetch=async(url,options={})=>{
+  const headers={'X-CareerPilot':'local',...options.headers};
+  if(state?.account)headers['X-CareerPilot-Account']=state.account;
+  const response=await plainFetch(url,{...options,headers});
+  if(response.headers.get('X-CareerPilot-Login'))location.replace('/login');
+  return response;
+};
 function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e}
 function notice(t){$('notice').textContent=t}
 async function api(path,method='GET',body){const r=await fetch('/api/workspace'+path,{method,headers:{'Content-Type':'application/json','X-CareerPilot':'local'},body:body===undefined?undefined:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));return j}

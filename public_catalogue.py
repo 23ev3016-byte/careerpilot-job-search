@@ -3,6 +3,7 @@ import json,os,re,sqlite3,time
 from contextlib import contextmanager,closing
 from datetime import datetime,timezone
 from pathlib import Path
+import tenancy
 
 TTL=300
 MAX_ENTRY=2*1024*1024
@@ -30,6 +31,7 @@ def fetch_public(board,fetcher,directory=None,clock=time.time):
     board=board.strip().lower()
     if not re.fullmatch(r'(greenhouse|lever|ashby):[a-z0-9][a-z0-9_-]{0,79}',board):raise ValueError('Invalid public board')
     directory=directory if directory is not None else os.environ.get('CAREERPILOT_PUBLIC_CACHE_DIR')
+    if directory is None and tenancy.multi_user():directory=tenancy.accounts_dir()/'public-catalogue'
     stamp=clock()
     if directory:
         try:

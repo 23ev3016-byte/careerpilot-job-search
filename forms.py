@@ -3,6 +3,7 @@ import re
 from urllib.parse import quote
 import requests
 from pydantic import BaseModel,Field
+import tenancy
 import workspace as w
 from advanced import job_record,fresh_job,candidates
 from fastapi import HTTPException
@@ -133,7 +134,7 @@ def readiness():
         jobs=[w.loads(row['data']) for row in rows]
     if not jobs:return {'items':[],'submitted':0,'note':'No unattempted saved applications to check.'}
     with ThreadPoolExecutor(max_workers=3) as pool:
-        items=list(pool.map(check_route,jobs))
+        items=list(pool.map(tenancy.bound(check_route),jobs))
     return {'items':items,'submitted':0,'note':'Checks up to eight recent saved applications; employer screening and actual submission remain unverified.'}
 
 class DismissMismatch(BaseModel):

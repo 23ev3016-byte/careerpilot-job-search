@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import File, Form, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+import tenancy
 import workspace as w
 from app import parse_resume
 
@@ -14,7 +15,7 @@ RETENTION=(7,30,90)
 def cipher():
     try:
         from cryptography.fernet import Fernet
-        key=Path(os.environ['CAREERPILOT_LIBRARY_KEY_FILE']).read_bytes().strip()
+        key=tenancy.tenant_key('library') or Path(os.environ['CAREERPILOT_LIBRARY_KEY_FILE']).read_bytes().strip()
         return Fernet(key)
     except Exception:
         w.fail(503,'Encrypted library unavailable. Configure a private library key file and cryptography dependency.')

@@ -1,0 +1,7 @@
+.account-page main{max-width:620px;margin-inline:auto;padding-top:28px}
+.account-page h1{margin-top:8px}
+.account-page ul{padding-left:18px}
+.account-page li{margin:8px 0}
+.linkish{background:none;padding-left:0}
+.code{font:600 16px/1.6 ui-monospace,monospace;color:var(--ink);background:var(--tint);padding:12px;border-radius:8px;user-select:all;overflow-wrap:anywhere}
+.account-page .panel{margin-block:0 16px}

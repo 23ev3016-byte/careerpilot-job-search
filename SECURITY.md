@@ -9,3 +9,7 @@ Uploads are limited to 5 MiB at application read time. PDF page count, DOCX part
 Google access uses user consent, PKCE, mailbox binding and optional encrypted refresh-token storage. Gmail read, send and Calendar permissions are broad. Never copy tokens to logs, commits or issues. Revoke grants after suspected exposure, rotate keys, disconnect and forget saved credentials. Disable access logging for callback URLs. Audit records, notes, browser filters, downloads and SQLite files may identify people. Restrict filesystem access and encrypt backups. Deletion does not securely erase disk blocks, provider mail or independent copies.
 
 A development dependency audit reported three distinct advisories for cryptography 48.0.1 (PYSEC-2026-3552, 3553 and 3554). Upgraded to 51.0.1 and retested the vault. See TESTING.md for scope. No independent penetration test, platform certification, production identity review or full supply-chain assurance is implied.
+
+## Invited accounts mode
+
+The statements above describe single-user mode. With CAREERPILOT_ACCOUNTS_DIR set, every page and API except sign-in, registration, recovery, health and static files requires an account session, and each account has its own database and keys. The server still accepts loopback hosts only. Controls and known gaps are listed in docs/ACCOUNTS.md.

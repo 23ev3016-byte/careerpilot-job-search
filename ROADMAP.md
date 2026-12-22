@@ -33,3 +33,5 @@
 18. Reusable career facts memory added with explicit consent, bounded retention and manual restore. No automated screening attestations or submission.
 
 19. Optional shared public-response cache added. Next: concurrent load measurement and genuine central catalogue with tenant-aware services. No guarantee of real-world source coverage or cross-process single-flight.
+
+20. Invited accounts implemented for a loopback beta (docs/ACCOUNTS.md). Before any remote tester: TLS and a trusted-proxy host setting with Secure cookies, verified email, off-machine backups of data and master key, and an independent security review. Before more than one server process: PostgreSQL with row-level security and a durable job queue.

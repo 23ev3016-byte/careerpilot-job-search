@@ -54,7 +54,7 @@ def restore_google(a:w.Approval):
     if not a.confirm:w.fail(422,'Explicit approval required')
     cid,secret=w.config()
     with w.GOOGLE_LOCK:
-        try:saved=vault.load_token(w.DB)
+        try:saved=vault.load_token(w.db_path())
         except Exception:w.fail(409,'Secure credential storage unavailable')
         if not saved or saved.get('client_id')!=cid:w.fail(409,'No remembered connection for this OAuth client; reconnect')
         with w.db() as c:expected=w.setting(c,'mailbox','')
@@ -67,7 +67,7 @@ def restore_google(a:w.Approval):
         except Exception:w.fail(409,'Remembered connection expired or invalid. Connect Google again.')
         w.TOKEN.clear();w.TOKEN.update(token,refresh_token=token.get('refresh_token') or saved['refresh_token'],account=expected,expires_at=time.time()+int(token.get('expires_in',3600)))
         if token.get('refresh_token'):
-            try:vault.store_token(w.DB,cid,expected,token['refresh_token'])
+            try:vault.store_token(w.db_path(),cid,expected,token['refresh_token'])
             except Exception:pass
         with w.db() as c:w.audit(c,'google.restored','Verified remembered mailbox')
         return {'ok':True}
@@ -75,7 +75,7 @@ def restore_google(a:w.Approval):
 @w.app.post('/api/workspace/google/forget')
 def forget_google(a:w.Approval):
     if not a.confirm:w.fail(422,'Explicit approval required')
-    try:vault.forget_token(w.DB)
+    try:vault.forget_token(w.db_path())
     except Exception:w.fail(409,'Could not remove secure saved connection; check the configured credential vault')
     return {'ok':True}
 

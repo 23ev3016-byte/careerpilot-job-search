@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account · CareerPilot AI</title>
+<link rel="stylesheet" href="/static/operations.css">
+<link rel="stylesheet" href="/static/account.css">
+</head>
+<body class="wide account-page">
+<main>
+<div class="brand">CareerPilot</div>
+<p><a href="/workspace">← Back to workspace</a></p>
+<h1>Account</h1>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<section class="panel"><h2 id="email"></h2><p id="summary"></p><button id="logout">Sign out</button></section>
+<section class="panel"><h2>Signed-in devices</h2><ul id="sessions"></ul><button id="revoke">Sign out other devices</button></section>
+<section class="panel"><h2>Change password</h2>
+<form id="password">
+<label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required>
+<label for="newPassword">New password (at least 12 characters)</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+<button>Change password</button>
+</form></section>
+<section class="panel"><h2>Recent security activity</h2><ul id="events"></ul></section>
+<section class="panel"><h2>Your data</h2><p>The export includes your profile, applications, contacts, messages and saved private records in readable form. Keep the file private.</p><a href="/api/account/export" download>Export my data</a></section>
+<section class="panel" id="adminPanel" hidden><h2>Beta accounts</h2><p id="capacity"></p>
+<form id="invite"><label for="inviteEmail">Invite by email address</label><input id="inviteEmail" type="email" required><button>Create invitation</button></form>
+<pre id="inviteCode" class="code" hidden></pre><ul id="users"></ul></section>
+<section class="panel"><h2>Delete account</h2><p>Permanently removes your account and workspace and disconnects Google. Emails already sent and copies you exported are not affected. This cannot be undone.</p>
+<form id="delete">
+<label for="deletePassword">Current password</label><input id="deletePassword" type="password" autocomplete="current-password" required>
+<label><input id="deleteConfirm" type="checkbox" required>I understand this is permanent</label>
+<button>Delete my account</button>
+</form></section>
+</main>
+<script src="/static/account.js" defer></script>
+</body>
+</html>

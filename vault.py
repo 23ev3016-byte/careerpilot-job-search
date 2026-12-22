@@ -1,6 +1,7 @@
 """Opt-in Windows vault or encrypted private-server credential file."""
 import sys,json,hashlib,os,tempfile
 from pathlib import Path
+import tenancy
 def _backend():
     if sys.platform!='win32':raise RuntimeError('Windows Credential Manager required')
     from keyring.backends.Windows import WinVaultKeyring
@@ -10,9 +11,9 @@ SERVICE='CareerPilot AI OAuth'
 def _encrypted_path(path):return path.with_name(path.name+'.oauth.enc')
 def _cipher():
     from cryptography.fernet import Fernet
-    key=Path(os.environ['CAREERPILOT_VAULT_KEY_FILE']).read_bytes().strip()
+    key=tenancy.tenant_key('vault') or Path(os.environ['CAREERPILOT_VAULT_KEY_FILE']).read_bytes().strip()
     return Fernet(key)
-def _cloud_enabled():return bool(os.environ.get('CAREERPILOT_VAULT_KEY_FILE'))
+def _cloud_enabled():return tenancy.multi_user() or bool(os.environ.get('CAREERPILOT_VAULT_KEY_FILE'))
 def store_token(path,client_id,account,refresh_token):
     if not refresh_token:raise ValueError('No refresh token returned')
     raw=json.dumps({'client_id':client_id,'account':account,'refresh_token':refresh_token})
@@ -38,6 +39,6 @@ def load_token(path):
 def forget_token(path):
     # Deletion must work even if the encryption key has been removed.
     _encrypted_path(path).unlink(missing_ok=True)
-    if sys.platform!='win32':return
+    if sys.platform!='win32' or tenancy.multi_user():return
     b=_backend()
     if b.get_password(SERVICE,_key(path)) is not None:b.delete_password(SERVICE,_key(path))

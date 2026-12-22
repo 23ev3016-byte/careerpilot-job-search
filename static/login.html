@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · CareerPilot AI</title>
+<link rel="stylesheet" href="/static/operations.css">
+<link rel="stylesheet" href="/static/account.css">
+</head>
+<body class="wide account-page">
+<main>
+<div class="brand">CareerPilot</div>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<section class="panel" id="loginPanel">
+<h1>Sign in</h1>
+<form id="login">
+<label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" required>
+<label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required>
+<button class="primary">Sign in</button>
+</form>
+<p><button type="button" class="linkish" data-show="registerPanel">I have an invitation</button><button type="button" class="linkish" data-show="recoverPanel">Forgot password</button></p>
+</section>
+<section class="panel" id="registerPanel" hidden>
+<h1>Create your account</h1>
+<p>This private beta is by invitation. Use the email address your invitation was issued for.</p>
+<form id="register">
+<label for="registerEmail">Email</label><input id="registerEmail" type="email" autocomplete="username" required>
+<label for="registerInvite">Invitation code</label><input id="registerInvite" autocomplete="off" required>
+<label for="registerPassword">Password (at least 12 characters)</label><input id="registerPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+<button class="primary">Create account</button>
+</form>
+<p><button type="button" class="linkish" data-show="loginPanel">Back to sign in</button></p>
+</section>
+<section class="panel" id="recoverPanel" hidden>
+<h1>Reset your password</h1>
+<p>Use the recovery code shown when you created your account. If you lost it, ask the beta operator for a new one.</p>
+<form id="recover">
+<label for="recoverEmail">Email</label><input id="recoverEmail" type="email" autocomplete="username" required>
+<label for="recoverCode">Recovery code</label><input id="recoverCode" autocomplete="off" required>
+<label for="recoverPassword">New password (at least 12 characters)</label><input id="recoverPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+<button class="primary">Reset password</button>
+</form>
+<p><button type="button" class="linkish" data-show="loginPanel">Back to sign in</button></p>
+</section>
+<section class="panel" id="codePanel" hidden>
+<h1 tabindex="-1">Save your recovery code</h1>
+<p>This is the only way to reset your password yourself. It is shown once and replaces any earlier code.</p>
+<pre id="recoveryCode" class="code"></pre>
+<button class="primary" id="continue">I saved it. Continue</button>
+</section>
+</main>
+<script src="/static/account.js" defer></script>
+</body>
+</html>

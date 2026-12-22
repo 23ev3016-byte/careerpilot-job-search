@@ -10,17 +10,21 @@ import requests
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
+import tenancy
 from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
-LOCK=threading.Lock()
-SCAN_LOCK=threading.Lock()
-SCAN_PROGRESS={'running':False,'completed':0,'total':0}
-GOOGLE_LOCK=threading.RLock()
+# Proxies to the current account's state, or the one default state in single-user mode.
+LOCK=tenancy.StateLock('write_lock')
+SCAN_LOCK=tenancy.StateLock('scan_lock')
+SCAN_PROGRESS=tenancy.StateDict('scan_progress')
+GOOGLE_LOCK=tenancy.StateLock('google_lock')
 STOP=threading.Event()
-TOKEN={}
-OAUTH_STATES={}
+TOKEN=tenancy.StateDict('token')
+OAUTH_STATES=tenancy.StateDict('oauth_states')
+# Bound simultaneous scans across all accounts; background work can hold at most two.
+SCAN_SLOTS=threading.BoundedSemaphore(3)
 SCOPES=['https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/gmail.readonly','https://www.googleapis.com/auth/calendar.events']
 REDIRECT=os.environ.get('CAREERPILOT_GOOGLE_REDIRECT','http://127.0.0.1:8000/api/workspace/google/callback')
 GMAIL='https://gmail.googleapis.com/gmail/v1/users/me'
@@ -30,10 +34,12 @@ def now(): return datetime.now(timezone.utc).isoformat()
 def fail(code,message): raise HTTPException(code,message)
 def dumps(x): return json.dumps(x,ensure_ascii=False)
 def loads(x): return json.loads(x)
+def db_path():return tenancy.db_path(DB)
 @contextmanager
 def db():
-    DB.parent.mkdir(parents=True,exist_ok=True)
-    c=sqlite3.connect(DB,timeout=15); c.row_factory=sqlite3.Row
+    path=db_path()
+    path.parent.mkdir(parents=True,exist_ok=True)
+    c=sqlite3.connect(path,timeout=15); c.row_factory=sqlite3.Row
     try:
         c.execute('PRAGMA foreign_keys=ON')
         c.executescript("""
@@ -236,6 +242,9 @@ async def local_guard(request:Request,call_next):
     # This is a desktop-style local service, not a public multi-tenant deployment.
     if request.url.hostname not in ('127.0.0.1','localhost','testserver'):
         return JSONResponse({'detail':'Local workspace only'},403)
+    if tenancy.multi_user():
+        import accounts
+        return secure_headers(request,await accounts.guard(request,call_next))
     auth_file=os.environ.get('CAREERPILOT_AUTH_FILE')
     if auth_file and request.url.path!='/api/health':
         current=time.monotonic()
@@ -252,7 +261,8 @@ async def local_guard(request:Request,call_next):
         origin=request.headers.get('origin')
         if request.headers.get('x-careerpilot')!='local' or (origin and origin!=str(request.base_url).rstrip('/')):
             return JSONResponse({'detail':'Local same-origin request required'},403)
-    response=await call_next(request)
+    return secure_headers(request,await call_next(request))
+def secure_headers(request,response):
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['Referrer-Policy']='no-referrer'
     response.headers['X-Frame-Options']='DENY'
@@ -261,6 +271,8 @@ async def local_guard(request:Request,call_next):
     if request.url.path.startswith('/api/workspace'):response.headers['Cache-Control']='no-store'
     return response
 app.state.workspace_enabled=True
+@app.exception_handler(tenancy.TenantRequired)
+def no_account(request,exc):return JSONResponse({'detail':'Sign in required'},401)
 @app.get('/workspace')
 def workspace():return FileResponse(ROOT/'static'/'workspace.html')
 @app.get('/api/workspace')
@@ -277,7 +289,7 @@ def state():
             'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
         for r in c.execute('SELECT * FROM transitions ORDER BY id'):
             applications[r['job_id']]['history'].append(dict(r))
-        return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'account':tenancy.current().id if tenancy.multi_user() else None,'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     supplied={s.strip().casefold():s.strip() for s in p.skills if s.strip()}
@@ -331,7 +343,7 @@ def fit_warnings(job,profile):
     if p['minimum_match'] and (job.get('score') or 0)<p['minimum_match']:problems.append('Saved match score below current threshold')
     return list(dict.fromkeys(problems))
 
-SCAN_CANCEL=threading.Event()
+SCAN_CANCEL=tenancy.StateEvent('scan_cancel')
 
 @app.post('/api/workspace/cancel-scan')
 def cancel_scan():
@@ -360,6 +372,12 @@ def update_source_health(previous,boards,errors,eligible,stamp,sources=None):
 
 def scan():
     if not SCAN_LOCK.acquire(False):fail(409,'Scan already running')
+    try:
+        if not SCAN_SLOTS.acquire(timeout=5):fail(503,'Other scans are running. Retry shortly.')
+        try:return run_scan()
+        finally:SCAN_SLOTS.release()
+    finally:SCAN_LOCK.release()
+def run_scan():
     try:
         with db() as c:p=Profile.model_validate(setting(c,'profile',{})).model_dump()
         if not p['boards']:fail(422,'Add at least one company board')
@@ -412,7 +430,6 @@ def scan():
         raise
     finally:
         SCAN_PROGRESS['running']=False
-        SCAN_LOCK.release()
 @app.get('/api/workspace/scan-progress')
 def scan_progress():return dict(SCAN_PROGRESS)
 @app.post('/api/workspace/scan')
@@ -528,11 +545,11 @@ def google_callback(state:str='',code:str='',error:str=''):
         TOKEN.clear();TOKEN.update(t,account=account,expires_at=time.time()+int(t.get('expires_in',3600)))
         from vault import store_token, forget_token
         if entry[2]:
-            try:store_token(DB,cid,account,t.get('refresh_token',''))
+            try:store_token(db_path(),cid,account,t.get('refresh_token',''))
             except Exception:
                 with db() as c:audit(c,'google.vault.unavailable','Session connected; secure persistence failed')
         else:
-            try:forget_token(DB)
+            try:forget_token(db_path())
             except Exception:
                 with db() as c:audit(c,'google.vault.warning','Could not remove previously remembered token; use Forget saved connection')
     return RedirectResponse('/workspace')
@@ -542,7 +559,7 @@ def google_disconnect():
         token=TOKEN.get('refresh_token') or TOKEN.get('access_token');TOKEN.clear();OAUTH_STATES.clear()
     from vault import forget_token
     forgotten=True
-    try:forget_token(DB)
+    try:forget_token(db_path())
     except Exception:forgotten=False
     revoked=None
     if token:
@@ -685,15 +702,20 @@ def clear(a:Approval):
             for table in ('outreach','contacts','applications','email_applications','jobs','interviews','private_library','audit','settings'):c.execute('DELETE FROM '+table)
         google_disconnect();return {'ok':True}
     finally:SCAN_LOCK.release()
-def worker():
+def auto_restore():
     # Only restore a previously consented refresh token in explicitly opted-in private-server mode.
-    if os.environ.get('CAREERPILOT_AUTO_RESTORE')=='1' and os.environ.get('CAREERPILOT_VAULT_KEY_FILE'):
+    if os.environ.get('CAREERPILOT_AUTO_RESTORE')=='1' and (os.environ.get('CAREERPILOT_VAULT_KEY_FILE') or tenancy.multi_user()):
         try:
             from vault import load_token
             from workflow import restore_google
-            if load_token(DB):restore_google(Approval(confirm=True))
+            if load_token(db_path()):restore_google(Approval(confirm=True))
         except Exception:
             with db() as c:audit(c,'google.restore.unavailable','Reconnect Google manually if needed')
+def worker():
+    if tenancy.multi_user():
+        import accounts
+        return accounts.worker_loop(STOP)
+    auto_restore()
     while not STOP.wait(60):
         try:scheduled_tick()
         except Exception as e:
@@ -749,6 +771,9 @@ def automation_status():
             'note':'Server must stay online. Scheduled tasks only scan, check replies and prepare drafts; no sending or submission.'}
 @app.on_event('startup')
 def start():
+    if tenancy.multi_user():
+        import accounts
+        accounts.startup()
     STOP.clear();threading.Thread(target=worker,name='careerpilot-worker',daemon=True).start()
 @app.on_event('shutdown')
 def shutdown():STOP.set()
@@ -837,3 +862,4 @@ import coach  # register interview practice and action center
 import intelligence  # register evidence and outcome analysis
 import library_store  # opt-in encrypted resume text and coaching metrics
 import pipeline_page  # bounded read-only application list
+import accounts  # opt-in invited accounts with separate databases

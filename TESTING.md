@@ -75,3 +75,14 @@ Added tests/test_answer_memory.py for consent, unsupported fields, ciphertext, e
 Added tests/test_public_catalogue.py for cache reuse, projection, expiry, failures, empty responses and refusing unrelated database schemas. JS parsing passed; full execution pending.
 
 Public catalogue module blob dfac03f1498605ec3baf59897c07cc4e1ab548c6; expanded test blob fa7a6cc24e715ed45e25393e193989e5a0a464ca: 4 pytest cases passed on local copies, no live provider calls. Includes independent subprocess reuse and eviction. Source-health cached timestamp and reserved instance ID tests added but full suite not executed. No Windows runtime test claim.
+
+## Complete branch run — 23 December 2026, Windows 11, Python 3.15.2
+First full execution of careerpilot-v18-review. This supersedes the "pending" and "not executed" notes above, except Docker and macOS.
+
+- Commit fe75d14 before changes: 143 backend tests, extension simulation, 9 filter assertions, JavaScript syntax and the Chromium smoke test passed through verify-local.ps1 -Browser.
+- With invited accounts: 168 backend tests, the same JavaScript checks, the Chromium smoke test and the new scripts/browser_accounts.py passed. All providers were mocked or offline. No email or application was sent.
+- tests/test_accounts.py requests every registered route without a session, and reads every GET route as a second account while looking for the first account's data.
+- Isolation tests were checked by breaking the code in throwaway copies: shared database, shared tokens, shared keys, default fallback, unbound worker thread, no stale-tab check. Each was caught. A seventh change (ignoring account status on an existing session) was not caught at first; a test was added.
+- Browser tests now wait on page content. wait_for_function polls with eval, which the content security policy blocks, so it passed only when the first poll succeeded.
+
+Independent shards can run at the same time: tests/test_accounts.py with tests/test_beta_two_process.py, the remaining pytest files, and each browser script. Docker is not installed on this machine; the changed Dockerfile has not been built.

@@ -29,7 +29,7 @@ def run():
                     page.goto(f'http://127.0.0.1:{port}/workspace')
                     page.locator('[data-id=profile]').click()
                     expect(page.locator('#profile')).to_be_visible()
-                    page.wait_for_function("state !== null")
+                    expect(page.locator('#welcome')).not_to_be_empty()
                     page.locator('#cv').set_input_files({'name':'cv.txt','mimeType':'text/plain','buffer':b'Python and SQL'})
                     page.locator('#upload button').click()
                     expect(page.locator('#skills')).to_have_value('Python, SQL')
