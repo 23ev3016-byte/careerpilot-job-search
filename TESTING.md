@@ -50,3 +50,6 @@ Pipeline draft preservation and paging: JavaScript syntax and control reference 
 
 ## Targeted test run, 22 December 2026
 Six isolated pytest cases passed (four for library_store.py and two for pipeline_page.py, copied exact source modules; fixture database and minimal FastAPI workspace stand-ins). Covered consent, ciphertext, expiry, wrong key, cap, download, deletion, ordered paging, filtering and SQL-like literal input. This is not full-repository integration or a dependency/security certification. Local cryptography 46.0.4 differs from required 51.x. Added full application-page and library capacity regressions for the next actual repository run. Docker missing from this test runtime; fixed missing Dockerfile COPY entries for both imported modules. Full Python, Chromium and Docker rerun remain release blockers.
+
+## Additional role-family development checks
+Local Python execution of extracted title_fit rules on 44 authored cases: baseline 29/44 correct, revised 44/44 correct. These examples informed the rule changes; do not report this as out-of-sample accuracy. Added tests/test_role_family_development.py for full suite. No claim about eligibility, hiring outcomes, or independent real-world precision.

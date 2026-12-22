@@ -109,7 +109,7 @@ FAMILIES={
  'electrical':r'\b(?:electrical|electronics|power systems?|power electronics|renewable energy|energy engineer|control systems?|instrumentation|electromechanical)\b',
  'embedded':r'\b(?:embedded|firmware|microcontroller|automotive electronics|ecu|robotics|iot|hardware)\b',
  'chip':r'\b(?:semiconductor|vlsi|asic|fpga|analog|mixed signal|digital design|rtl|silicon|ic design|characterization)\b',
- 'cloud':r'\b(?:cloud|devops|sre|site reliability|platform engineer|infrastructure engineer|network engineer|systems engineer)\b',
+ 'cloud':r'\b(?:cloud|devops|sre|site reliability|platform engineer|infrastructure engineer|network engineer)\b',
  'security':r'\b(?:cybersecurity|cyber security|security engineer|security analyst|information security)\b',
  'test':r'\b(?:qa|quality assurance|test engineer|validation engineer|verification engineer|characterization)\b',
 }
@@ -120,8 +120,9 @@ def words(value):return set(re.findall(r'[a-z0-9]+(?:[+#]+)?',norm(value)))
 def phrase(value,text):return bool(re.search(r'(?<![a-z0-9])'+re.escape(value)+r'(?![a-z0-9])',text))
 def title_fit(title,role='',technical_only=False):
     t=norm(title)
-    technical=bool(re.search(TECHNICAL,t) or re.search(r'\bswe\b',t))
-    if technical_only and re.search(r'\b(recruiter|business developer|sales representative|product manager)\b',t):
+    matched={k for k,v in FAMILIES.items() if re.search(v,t)}
+    technical=bool(re.search(TECHNICAL,t) or matched)
+    if technical_only and re.search(r'\b(recruiter|business developer|sales representative|sales engineer|product manager|hardware store)\b',t):
         return False,0,'Primary role is recruiting, business, sales or product management'
     conflict=bool(re.search(NONTECH,t))
     # A clear engineering title can coexist with a business-domain modifier.
@@ -134,8 +135,8 @@ def title_fit(title,role='',technical_only=False):
     for target in targets:
         terms=words(target)-GENERIC
         families={k for k,v in FAMILIES.items() if re.search(v,target)}
-        matched={k for k,v in FAMILIES.items() if re.search(v,t)}
         if families:
+            if families=={'software'} and 'embedded' in matched and not re.search(r'\b(?:software|swe)\b',t):continue
             if families&matched:return True,1,'Target role family: '+', '.join(sorted(families&matched))
             continue
         if not terms:

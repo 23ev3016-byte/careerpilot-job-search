@@ -15,3 +15,5 @@
 9. Unsaved pipeline edits survive same-tab renders; server-side paging, cross-session draft storage and more thorough conflict and accessibility checks remain open. Do not persist private draft text in browser localStorage.
 
 10. Application list now uses server-side bounded pages, but full initial snapshot and offset paging under concurrent writes remain limitations; move dashboard summaries/choices to independent endpoints after full integration testing.
+
+11. Product acceptance priority: one guided onboarding (resume, target role/JD, location, eligibility and approved outreach preferences), verified current sources, reviewable opportunities with source and deadline, grounded application packs, deduplicated approved contact queue, receipt/reply tracking and pause/revoke. Gmail OAuth is not blanket permission to send unsolicited mail; require explicit scoped approval and conservative limits. Prove successful end-to-end journeys with consented beta users and measured qualified reply rates. Permanent hosting, broad authorized coverage and independent evaluation remain unresolved.
