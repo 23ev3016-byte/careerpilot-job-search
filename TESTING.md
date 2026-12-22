@@ -65,3 +65,5 @@ Added tests/test_target_priority.py for profile validation and priority/score se
 Added tests/test_source_health.py. Distinguishes a responding source with zero eligible returned results from a failed source. No provider coverage or uptime guarantee. JS syntax checked; Python suite pending.
 
 Local instance provisioning tests in tests/test_beta_instance.py; require actual Python execution. Separate process runtime integration and Windows ACL verification pending.
+
+2026-12-23: 2 provisioning tests passed in local pytest against exact copied Git blobs (527c4d4, a58f37c, 3f96da6). Covers separate paths/keys, credential rejection, no OAuth inheritance, unsafe names, ports and missing keys. New tests/test_beta_two_process.py is a genuine two-server integration test to run on complete checkout; not executed here.

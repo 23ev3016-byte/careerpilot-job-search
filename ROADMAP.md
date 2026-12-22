@@ -25,3 +25,5 @@
 14. JD preference ranking implemented as bounded deterministic skill overlap, not semantic embedding matching. Evaluate against independent human-reviewed listings before expanding to semantic models.
 
 15. Local isolated beta provisioning added. Next: executable two-process integration checks, tenant-aware database/service refactor, OAuth consent and per-account lifecycle, independent security assessment before public launch.
+
+16. Two-process integration test added; run full checkout before accepting local beta isolation. Continue shared catalogue, tenant-scoped services and account lifecycle without exposing the private instance server publicly.
