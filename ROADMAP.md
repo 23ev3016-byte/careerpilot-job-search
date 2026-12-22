@@ -23,3 +23,5 @@
 13. Competitive roadmap: source health/coverage, user-confirmed screening answers, deadline/eligibility evidence, role-specific evaluation, approved outreach and receipt tracking, per-user isolated accounts and deployment. See docs/COMPETITIVE_STRATEGY.md. Independent real-world validation and full branch tests remain mandatory.
 
 14. JD preference ranking implemented as bounded deterministic skill overlap, not semantic embedding matching. Evaluate against independent human-reviewed listings before expanding to semantic models.
+
+15. Local isolated beta provisioning added. Next: executable two-process integration checks, tenant-aware database/service refactor, OAuth consent and per-account lifecycle, independent security assessment before public launch.

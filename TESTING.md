@@ -63,3 +63,5 @@ Deadline and seniority cases added in tests/test_opportunity_deadlines.py; no Py
 Added tests/test_target_priority.py for profile validation and priority/score separation. Connector executed four targeted JavaScript sorting/filter checks (JD priority, flagged-last, score threshold, no target). Full Python/browser tests not executed for this commit.
 
 Added tests/test_source_health.py. Distinguishes a responding source with zero eligible returned results from a failed source. No provider coverage or uptime guarantee. JS syntax checked; Python suite pending.
+
+Local instance provisioning tests in tests/test_beta_instance.py; require actual Python execution. Separate process runtime integration and Windows ACL verification pending.

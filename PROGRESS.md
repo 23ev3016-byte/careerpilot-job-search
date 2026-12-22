@@ -56,3 +56,6 @@ Users can explicitly select literal JD overlap from confirmed candidate skills, 
 
 ## Source reliability and consistent review priorities
 Added bounded per-configured-board completed-scan diagnostics, response/failure distinction, last successful response, consecutive failures and filtered eligible counts. Accessible collapsible source panel with search. Review preparation and shortlist use the same JD priority ranking; decision brief explicitly gates retained failed scans. Added synthetic source-health regression. JavaScript syntax and literal ID checks passed; full Python/browser execution pending.
+
+## Local isolation foundation
+Added separate authenticated loopback instance provisioning, per-instance DB and keys, no inherited OAuth or auto-restore. Existing single-user server unchanged. Unit tests added; not executed yet. This is not public multi-user SaaS or OS-level tenant isolation. No paid services.
