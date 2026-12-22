@@ -126,3 +126,6 @@ Today → Check scheduler status displays scheduled scan settings, last scan out
 
 ## v1.8 workspace redesign (review branch)
 Grouped sidebar, compact dashboard, mobile navigation, light/dark themes, expandable secondary controls and filtered/paginated jobs and applications. All original control IDs are preserved. No backend or data migration is required. Full browser verification is still required. Use the review branch and do not merge until verified.
+
+### v1.8 verification notes
+The Windows verification script now checks shell JavaScript. The Chromium smoke test covers the new dashboard, navigation, search/status filters, theme switching and mobile navigation at 768 and 390 pixels. These tests are added but not yet executed against this branch. The previous v1.7 environment reported 67 passing tests. Review branch `careerpilot-v18-review`; do not merge until local or Codex checks pass.
