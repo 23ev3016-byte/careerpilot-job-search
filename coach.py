@@ -2,6 +2,7 @@
 from datetime import datetime,timezone,timedelta
 import workspace as w
 from advanced import job_record
+from skills import canonical
 from pydantic import BaseModel,Field
 
 class InterviewPrep(BaseModel):
@@ -10,7 +11,7 @@ class InterviewPrep(BaseModel):
 @w.app.post('/api/workspace/interview-prep')
 def prepare(x:InterviewPrep):
     j,p=job_record(x.job_id)
-    profile_skills={s.casefold() for s in p.get('skills',[])}
+    profile_skills={canonical(s) for s in p.get('skills',[])}
     matched=[s for s in j.get('matched',[]) if s.casefold() in profile_skills][:8]
     missing=j.get('missing',[])[:5]
     questions=[

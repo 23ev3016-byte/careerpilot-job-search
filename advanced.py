@@ -7,7 +7,7 @@ from urllib.parse import quote
 from fastapi import File,Form,UploadFile
 from pydantic import BaseModel,Field
 import requests
-from app import fetch_board,parse_resume
+from app import fetch_board,parse_resume,canonical
 from workspace import app,db,setting,Profile,loads,fail,audit,now,access,google,GMAIL,LOCK
 BOARDS=[
  ('Enterpret','greenhouse:enterpret','https://job-boards.greenhouse.io/enterpret'),
@@ -33,7 +33,7 @@ class Pack(BaseModel):
 def pack(x:Pack):
     j,p=job_record(x.job_id)
     if not p['name']:fail(422,'Save your name first')
-    supplied={skill.casefold() for skill in p.get('skills',[])}
+    supplied={canonical(skill) for skill in p.get('skills',[])}
     matches=[skill for skill in j.get('matched',[]) if skill.casefold() in supplied]
     skills=', '.join(matches) or '[add relevant verified skills]'
     evidence=p.get('evidence','').strip()

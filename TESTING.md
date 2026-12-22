@@ -86,3 +86,12 @@ First full execution of careerpilot-v18-review. This supersedes the "pending" an
 - Browser tests now wait on page content. wait_for_function polls with eval, which the content security policy blocks, so it passed only when the first poll succeeded.
 
 Independent shards can run at the same time: tests/test_accounts.py with tests/test_beta_two_process.py, the remaining pytest files, and each browser script. Docker is not installed on this machine; the changed Dockerfile has not been built.
+
+## Skill detection measurement — 23 December 2026
+Input: 2,979 listings fetched once from 12 public employer boards (Greenhouse, Lever, Ashby). The listings are not stored in the repository.
+
+- Before: any-case matching found "Go" in 1,094 listings and "Excel" in 837. The change removed Go from 711 and Excel from 759, and altered the skill list of 1,421 listings (48%).
+- Precision: 90 detected contexts (30 each for Go, Excel, React), drawn at random after the last rule change, were read by the developer. All 90 were correct. Among 28 capitalised contexts that were rejected, one was wrong ("Go-lang") and is now an alias. This was one reader who also wrote the rules, not an independent evaluation, and it covers only these three names.
+- Speed: 2.3 ms per listing, previously 17 ms.
+- Effect on ranking is smaller. For a sample software profile in India, 6 of 28 candidate scores changed and the top 20 stayed the same. For a data profile, 8 of 25 changed and 19 of the top 20 stayed. The main benefit is correct skill-gap lists.
+- Complete run after this change: 204 backend tests, JavaScript checks and both Chromium journeys passed on Windows.

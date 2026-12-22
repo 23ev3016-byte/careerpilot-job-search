@@ -11,7 +11,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 import tenancy
-from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit
+from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit,canonical
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
@@ -175,8 +175,8 @@ def opportunity_review_flags(job):
     return flags
 
 def target_skill_priority(job,profile):
-    targets=list(dict.fromkeys(s.strip().casefold() for s in profile.get('target_skills',[]) if s.strip()))
-    supplied={s.strip().casefold() for s in profile.get('skills',[])}
+    targets=list(dict.fromkeys(canonical(s) for s in profile.get('target_skills',[]) if s.strip()))
+    supplied={canonical(s) for s in profile.get('skills',[])}
     targets=[s for s in targets if s in supplied]
     matches={s.casefold():s for s in job.get('matched',[])}
     return {'matches':[matches[s] for s in targets if s in matches],

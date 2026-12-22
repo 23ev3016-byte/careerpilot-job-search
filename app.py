@@ -11,18 +11,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from docx import Document
+from skills import SKILLS, skills_in, canonical
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title='CareerPilot', version='0.1.0')
 app.mount('/static', StaticFiles(directory=ROOT/'static'), name='static')
-SKILLS = ['Python','Java','JavaScript','TypeScript','C++','C#','SQL','React','Next.js','Node.js','FastAPI','Flask','Django','AWS','Azure','GCP','Docker','Kubernetes','Linux','Git','Machine Learning','Deep Learning','NLP','TensorFlow','PyTorch','MATLAB','Simulink','Embedded Systems','PCB Design','Power Systems','Electrical Engineering','Excel','Power BI','Tableau','Data Analysis','Communication','Project Management','REST API','HTML','CSS','Go','Rust','FPGA','Verilog','VHDL','AutoCAD','PLC','SCADA','Computer Vision','PostgreSQL','MongoDB','Redis','Spark','Pandas','NumPy','Figma','Salesforce','SAP','Accounting','Financial Modeling','Digital Marketing']
 class Plain(HTMLParser):
     def __init__(self): super().__init__(); self.parts=[]
     def handle_data(self,data): self.parts.append(data)
 def clean(s):
     p=Plain(); p.feed(html.unescape(str(s or ''))); return ' '.join(p.parts).strip()
-def skills_in(text):
-    return [s for s in SKILLS if re.search(r'(?<![\w+])'+re.escape(s)+r'(?![\w+])',text,re.I)]
 def parse_resume(data, ext):
     if ext=='.pdf':
         reader=PdfReader(io.BytesIO(data))
@@ -157,7 +155,7 @@ def location_fit(location,target):
         if option=='india' and any(phrase(city,text) for city in INDIAN_CITIES):return True
     return False
 def rank(job, skills, role, location,technical_only=False):
-    hay=job['title']+' '+job['description']; found=skills_in(hay); provided={s.casefold() for s in skills}
+    hay=job['title']+' '+job['description']; found=skills_in(hay); provided={canonical(s) for s in skills}
     matched=[s for s in found if s.casefold() in provided]; missing=[s for s in found if s.casefold() not in provided]
     if not location_fit(job.get('location',''),location):return None
     ok,role_score,reason=title_fit(job['title'],role,technical_only)

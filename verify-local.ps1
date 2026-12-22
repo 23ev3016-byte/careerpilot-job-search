@@ -9,7 +9,7 @@ function Run-Step([string]$Label,[scriptblock]$Command){
  if($LASTEXITCODE -ne 0){throw "$Label failed"}
 }
 Run-Step "Install open-source test dependencies" {& $python -m pip install -r requirements-dev.txt}
-Run-Step "Compile Python" {& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py library_store.py pipeline_page.py public_catalogue.py tenancy.py accounts.py scripts/beta_instance.py scripts/accounts_admin.py}
+Run-Step "Compile Python" {& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py library_store.py pipeline_page.py public_catalogue.py tenancy.py accounts.py skills.py scripts/beta_instance.py scripts/accounts_admin.py}
 Run-Step "Backend regression tests" {& $python -m pytest -q}
 if(Get-Command node -ErrorAction SilentlyContinue){
  foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","static/desk.js","static/account.js","browser-assistant/popup.js")){
