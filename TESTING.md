@@ -41,3 +41,5 @@ In Chromium at 1440 pixels, a mocked scan result was duplicated to 500 IDs. Five
 
 ## Consolidated review branch
 The preceding results belong to Codex commit 161d0ecbb6cb1347142a97ee11765dc6dec1d591. After consolidation, JavaScript parsing and nine pure filter assertions passed in the connector JavaScript environment; the new Node test is scripts/test-desk-filters.js. Three saved dashboard images (1440, 820 and 390) were visually inspected. The changed Chromium suite and full Python/Docker tests must be rerun on this branch. On Windows use verify-local.ps1 -Browser. On Linux use the commands above plus node scripts/test-desk-filters.js. Saved filter format accepts legacy two-element arrays.
+
+Private library regression test added: tests/test_private_library.py. Verify consent, encryption, exact text download, expiry, locked-key deletion and practice records. Not executed in this connector session.

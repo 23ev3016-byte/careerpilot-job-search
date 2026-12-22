@@ -265,11 +265,18 @@ function mockAnswer(d,q){
     return input;
   });
   const result=el('p'), attempts=el('ol');
+  let lastCheck=null;
   result.role='status';
   d.append(action('Check STAR structure',()=>{
-    const count=fields.filter(x=>x.value.trim().split(/\s+/).length>=5).length;
+    lastCheck=fields.map(x=>x.value.trim().split(/\s+/).filter(Boolean).length>=5);
+    const count=lastCheck.filter(Boolean).length;
     result.textContent=count+'/4 sections contain at least five words. Structure only. Check facts and evidence yourself. '+q.guidance;
     attempts.append(el('li',new Date().toLocaleTimeString()+' · '+count+'/4'));
+  }),action('Save structure check privately',async()=>{
+    if(!lastCheck)return result.textContent='Check STAR structure first.';
+    const label=prompt('Label for this practice check (no private answers)', 'Interview practice');
+    if(!label?.trim()||!confirm('Store only the label and four structure checks encrypted for 30 days?'))return;
+    try{await api('/private-library/practice','POST',{label:label.trim(),sections:lastCheck,days:30,confirm:true});result.textContent='Structure check saved privately.'}catch(e){result.textContent=e.message}
   }),result,attempts);
 }
 function report(apps,byId){
@@ -361,3 +368,43 @@ async function summarize(){
     }));
   }catch(e){summaryBox.replaceChildren(el('p',e.message),action('Retry report',summarize))}
 }
+
+async function showPrivateLibrary(kind,root){
+  root.textContent='Loading private records…';
+  try{
+    const result=await api('/private-library');
+    root.replaceChildren(el('p',result.note));
+    for(const record of result.items.filter(x=>x.kind===kind)){
+      const row=card();
+      row.append(el('h3',record.label||'Locked record'),el('p','Expires '+new Date(record.expires).toLocaleDateString()));
+      if(record.sections)row.append(el('p',record.sections.filter(Boolean).length+'/4 structure checks — not answer quality'));
+      if(kind==='resume'&&!record.locked)row.append(action('Download extracted TXT',async()=>{
+        try{
+          const response=await fetch('/api/workspace/private-library/'+encodeURIComponent(record.id)+'/download',{headers:{'X-CareerPilot':'local'}});
+          if(!response.ok)throw Error('Cannot download version');
+          const url=URL.createObjectURL(await response.blob());
+          const a=el('a');a.href=url;a.download='careerpilot-resume-version.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        }catch(e){notice(e.message)}
+      }));
+      row.append(action('Delete saved record',async()=>{
+        if(!confirm('Delete this private record? Independent backups may retain copies.'))return;
+        try{await api('/private-library/'+encodeURIComponent(record.id),'DELETE');await showPrivateLibrary(kind,root)}catch(e){notice(e.message)}
+      }));root.append(row);
+    }
+    if(!result.items.some(x=>x.kind===kind))root.append(el('p','No saved records.'));
+  }catch(e){root.textContent=e.message}
+}
+$('libraryRefresh').onclick=()=>showPrivateLibrary('resume',$('libraryVersions'));
+$('practiceHistory').onclick=()=>showPrivateLibrary('practice',$('practiceRecords'));
+$('librarySave').onclick=async()=>{
+  const file=$('evidenceResume').files[0],label=$('libraryLabel').value.trim(),days=$('libraryDays').value,root=$('libraryVersions'),button=$('librarySave');
+  if(!file||!label){root.textContent='Choose the current resume file and enter a label.';return}
+  if(!confirm('Save extracted resume text encrypted for '+days+' days? Original formatting is not saved.'))return;
+  button.disabled=true;
+  try{
+    const form=new FormData();form.append('resume',file);form.append('label',label);form.append('days',days);form.append('confirm','true');
+    const response=await fetch('/api/workspace/private-library/resume',{method:'POST',headers:{'X-CareerPilot':'local'},body:form});
+    const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Could not save private version');
+    await showPrivateLibrary('resume',root);
+  }catch(e){root.textContent=e.message}finally{button.disabled=false}
+};

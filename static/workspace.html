@@ -351,7 +351,7 @@
 <div id="rankEvidenceResult">
 </div>
 <div id="resumeAlignment">
-</div>
+</div><details><summary>Private resume version library</summary><p class="muted">Optional encrypted storage of extracted text only, not the original file or formatting. Select a retention period and explicitly save. Requires a configured local encryption key.</p><label>Version label<input id="libraryLabel" maxlength="100" placeholder="e.g. Firmware resume v2"></label><label>Retention<select id="libraryDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label><div class="actions"><button id="librarySave" type="button">Save current resume text</button><button id="libraryRefresh" type="button">View saved versions</button></div><div id="libraryVersions" role="status"></div></details>
 <details>
 <summary>Application by email</summary>
 <h3>Employer-authorized email application</h3>
@@ -393,7 +393,7 @@
 </label>
 <button id="makeCoach" class="primary">Prepare interview practice</button>
 <div id="coachResult">
-</div>
+</div><details><summary>Private practice history</summary><p class="muted">Only save your chosen label and four structure checks, never your interview answers or recordings. Requires the optional encryption key.</p><button id="practiceHistory" type="button">View saved practice checks</button><div id="practiceRecords" role="status"></div></details>
 <h3>Private voice rehearsal</h3>
 <p class="muted">Practice aloud with local device speech and recording. No microphone recording or transcript is uploaded. Local voice availability depends on your browser and operating system.</p>
 <label>Practice question<textarea id="voiceQuestion" rows="3">

@@ -7,3 +7,5 @@
 5. Test Windows, macOS, keyboard-only and assistive technology journeys. Require separate authorization for any live message, calendar or application test.
 
 6. Consolidation acceptance gate: rerun the full test suite and new discovery filters on careerpilot-v18-review; inspect final screenshots, verify backup/restore with a synthetic upgrade, and review PR #2 without merging automatically.
+
+7. Validate optional encrypted library in isolated tests and native OS; add version comparison directly from retained text only after verifying retention and migration. Continue advanced longitudinal coaching using opt-in records.

@@ -59,6 +59,8 @@ def db():
         CREATE TABLE IF NOT EXISTS interviews(id TEXT PRIMARY KEY,title TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,status TEXT NOT NULL,provider_id TEXT,link TEXT);
         CREATE TABLE IF NOT EXISTS email_applications(job_id TEXT PRIMARY KEY,recipient TEXT NOT NULL,status TEXT NOT NULL,created TEXT NOT NULL,provider_id TEXT);
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS private_library(id TEXT PRIMARY KEY,kind TEXT NOT NULL,created TEXT NOT NULL,expires TEXT NOT NULL,payload BLOB NOT NULL);
+        CREATE INDEX IF NOT EXISTS library_expiry ON private_library(expires);
         """)
         yield c; c.commit()
     except BaseException: c.rollback(); raise
@@ -552,7 +554,7 @@ def interview(x:Interview):
 def clear(a:Approval):
     if not a.confirm:fail(422,'Confirm deletion')
     with db() as c:
-        for table in ('outreach','contacts','applications','email_applications','jobs','interviews','audit','settings'):c.execute('DELETE FROM '+table)
+        for table in ('outreach','contacts','applications','email_applications','jobs','interviews','private_library','audit','settings'):c.execute('DELETE FROM '+table)
     google_disconnect();return {'ok':True}
 def worker():
     # Only restore a previously consented refresh token in explicitly opted-in private-server mode.
@@ -698,3 +700,4 @@ import workflow  # register review automation and secure restore
 import forms  # register read-only application preparation
 import coach  # register interview practice and action center
 import intelligence  # register evidence and outcome analysis
+import library_store  # opt-in encrypted resume text and coaching metrics
