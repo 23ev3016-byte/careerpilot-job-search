@@ -67,3 +67,6 @@ Added read-only per-draft readiness checking with the same validation used for e
 
 ## Candidate-confirmed reusable career facts
 Opt-in encrypted storage of availability, experience, education and HTTPS portfolio only. Explicit replacement, expiry, manual restore into blank fields and deletion from form/privacy settings. No contact details, employer-specific answers, eligibility attestations or consent fields are supported by this feature. Free text must still be reviewed for sensitive content. Existing library key and purge/clear controls reused. JS syntax and HTML IDs checked; Python regressions added but not executed.
+
+## Shared public opportunity catalogue
+Optional cross-process SQLite cache for public ATS responses, five-minute TTL, bounded entries, projection excludes candidate data, no stale fallback after errors. Per-candidate ranking remains independent; source dashboard distinguishes cached results and shows original response timestamp. Fresh application checks bypass it. Local beta opt-in only, no default shared data. Added unit tests; JS syntax checked, Python execution pending.

@@ -32,7 +32,7 @@ def provision(root,name,port,password):
     private_write(target/'instance.json',json.dumps({'name':name,'port':port}).encode())
     return target
 
-def instance_env(root,name):
+def instance_env(root,name,shared_catalogue=False):
     target=validate(root,name)
     for filename in ('instance.json','owner.auth.json','vault.key','library.key','workspace.sqlite3','workspace.sqlite3.oauth.enc'):
         if (target/filename).is_symlink():raise ValueError('Symlink files are not allowed')
@@ -49,6 +49,8 @@ def instance_env(root,name):
                CAREERPILOT_LIBRARY_KEY_FILE=str(target/'library.key'),
                CAREERPILOT_GOOGLE_REDIRECT=f'http://127.0.0.1:{port}/api/workspace/google/callback',
                CAREERPILOT_AUTO_RESTORE='0')
+    if shared_catalogue:
+        env['CAREERPILOT_PUBLIC_CACHE_DIR']=str(target.parent/'public-catalogue')
     return port,env
 
 def main():
@@ -56,7 +58,7 @@ def main():
     cli.add_argument('--root',type=Path,default=Path.home()/'.careerpilot-beta')
     sub=cli.add_subparsers(dest='command',required=True)
     init=sub.add_parser('create');init.add_argument('name');init.add_argument('--port',type=int,required=True)
-    run=sub.add_parser('run');run.add_argument('name')
+    run=sub.add_parser('run');run.add_argument('name');run.add_argument('--shared-catalogue',action='store_true')
     args=cli.parse_args()
     try:
         if args.command=='create':
@@ -65,7 +67,7 @@ def main():
             provision(args.root,args.name,args.port,p)
             print('Private beta instance created. Keep its directory and password private.')
         else:
-            port,env=instance_env(args.root,args.name)
+            port,env=instance_env(args.root,args.name,args.shared_catalogue)
             print(f'Private instance: http://127.0.0.1:{port}/workspace',flush=True)
             return subprocess.call([sys.executable,'-m','uvicorn','workspace:app','--host','127.0.0.1','--port',str(port),'--workers','1','--no-access-log','--no-proxy-headers'],cwd=ROOT,env=env)
     except (ValueError,OSError,KeyError) as exc:cli.exit(1,str(exc)+'\n')

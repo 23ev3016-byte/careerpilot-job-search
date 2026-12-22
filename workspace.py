@@ -339,7 +339,7 @@ def cancel_scan():
     SCAN_CANCEL.set()
     return {'requested':True}
 
-def update_source_health(previous,boards,errors,eligible,stamp):
+def update_source_health(previous,boards,errors,eligible,stamp,sources=None):
     """Bounded diagnostic history for configured public boards; counts after fit filters."""
     failed={e.get('board') for e in errors}
     counts={}
@@ -350,8 +350,10 @@ def update_source_health(previous,boards,errors,eligible,stamp):
     for board in boards:
         old=previous.get(board,{})
         ok=board not in failed
-        out[board]={'last_attempt':stamp,'status':'responded' if ok else 'failed',
-                    'last_success':stamp if ok else old.get('last_success'),
+        info=(sources or {}).get(board,{})
+        cached=ok and info.get('cached',False)
+        out[board]={'last_attempt':stamp,'status':'cached' if cached else 'responded' if ok else 'failed',
+                    'last_success':info.get('fetched_at',stamp) if ok else old.get('last_success'),
                     'consecutive_failures':0 if ok else old.get('consecutive_failures',0)+1,
                     'eligible_in_response':counts.get(board,0) if ok else None}
     return out
@@ -367,11 +369,11 @@ def scan():
         SCAN_PROGRESS.update(running=True,completed=0,total=len(boards))
         checkpoint={'status':'running','started':now(),'completed':0,'total':len(boards)}
         with db() as c:put(c,'scan_checkpoint',checkpoint)
-        result={'jobs':[],'fetched':0,'errors':[]}
+        result={'jobs':[],'fetched':0,'errors':[],'sources':{}}
         for start in range(0,len(boards),8):
             if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
             batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],technical_only=p['technical_only'],limit=8000))
-            result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
+            result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors']);result['sources'].update(batch.get('sources',{}))
             SCAN_PROGRESS['completed']=min(start+8,len(boards))
             checkpoint['completed']=SCAN_PROGRESS['completed']
             with db() as c:put(c,'scan_checkpoint',checkpoint)
@@ -388,12 +390,13 @@ def scan():
             for j in items if responding else []:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
             report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
+            report['cached_boards']=[b for b,info in result['sources'].items() if info.get('cached')]
             report['status']='failed' if report['boards_succeeded']==0 else 'partial' if result['errors'] else 'complete'
             report['previous_matches_retained']=not responding and bool(setting(c,'latest_job_ids',[]))
             if report['previous_matches_retained']:report['note']='All boards failed. Previous matches retained for manual review only; rescan before preparing a queue.'
             checkpoint.update(status=report['status'],finished=now())
             put(c,'scan_checkpoint',checkpoint)
-            put(c,'source_health',update_source_health(setting(c,'source_health',{}),boards,result['errors'],eligible,report['at']))
+            put(c,'source_health',update_source_health(setting(c,'source_health',{}),boards,result['errors'],eligible,report['at'],result['sources']))
             put(c,'scan',report);audit(c,'jobs.scan',f"{len(items)} matches; {len(result['errors'])} provider errors")
         if p.get('auto_prepare') and report['boards_succeeded']>0:
             from workflow import prepare_review

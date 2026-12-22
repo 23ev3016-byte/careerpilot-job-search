@@ -156,6 +156,7 @@ function jobDetails(card,j){
   more.append(el('p',deadline.date?'Application deadline mentioned: '+deadline.date+' (verify employer timezone and live listing)':deadline.status==='ambiguous'?'Conflicting deadlines; check listing':'Application deadline not confirmed'));
   for(const evidence of deadline.evidence||[])more.append(el('p',evidence));
   if(j.target_priority?.coverage!=null)more.append(el('p','Preferred skill overlap: '+j.target_priority.coverage+'% · '+(j.target_priority.matches.join(', ')||'None')+' (ranking preference only)'));
+  if(j.catalogue_source?.fetched_at)more.append(el('p',(j.catalogue_source.cached?'Cached public response: ':'Public response fetched: ')+new Date(j.catalogue_source.fetched_at).toLocaleString()+'. Verify live listing before applying.'));
   if(j.published_at)more.append(el('p','Provider publication timestamp: '+j.published_at));
   if(j.provider_updated_at)more.append(el('p','Provider update timestamp: '+j.provider_updated_at+' (not publication date)'));
   card.querySelector('p').after(el('p',arrangement(j)+' · Match '+(j.score??'unknown')),more);

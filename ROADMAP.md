@@ -31,3 +31,5 @@
 17. Outreach preflight and receipt guard added. Next: verify source invitations and opt-in outreach journey with consent, and bind account identity through all concurrent token operations before public deployment.
 
 18. Reusable career facts memory added with explicit consent, bounded retention and manual restore. No automated screening attestations or submission.
+
+19. Optional shared public-response cache added. Next: concurrent load measurement and genuine central catalogue with tenant-aware services. No guarantee of real-world source coverage or cross-process single-flight.

@@ -71,3 +71,5 @@ Local instance provisioning tests in tests/test_beta_instance.py; require actual
 Outreach regression additions: test_outreach_preflight_never_sends and test_missing_receipt_is_uncertain. No live Gmail calls. Full Python execution pending; changed JavaScript parses successfully.
 
 Added tests/test_answer_memory.py for consent, unsupported fields, ciphertext, expiry, deletion and full workspace clear. JS syntax/ID checks passed; full checkout execution pending.
+
+Added tests/test_public_catalogue.py for cache reuse, projection, expiry, failures, empty responses and refusing unrelated database schemas. JS parsing passed; full execution pending.

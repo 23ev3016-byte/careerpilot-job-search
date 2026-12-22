@@ -184,12 +184,14 @@ async def resume(file:UploadFile=File(...)):
     return {'skills':skills_in(text),'characters':len(text),'note':'Review detected skills before searching. Resume text is not persisted.'}
 @app.post('/api/jobs')
 def jobs(q:Search):
-    errors=[]; all_jobs={}; seen=set()
+    from public_catalogue import fetch_public
+    errors=[]; all_jobs={}; seen=set(); sources={}
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures={pool.submit(fetch_board,b):b for b in dict.fromkeys(q.boards)}
+        futures={pool.submit(fetch_public,b,fetch_board):b for b in dict.fromkeys(q.boards)}
         for f in concurrent.futures.as_completed(futures):
             try:
-                for j in f.result(): all_jobs[j['id']]=j
+                rows,info=f.result();sources[futures[f]]=info
+                for j in rows: all_jobs[j['id']]={**j,'catalogue_source':info}
             except Exception as e: errors.append({'board':futures[f],'error':str(e)[:180]})
     ranked=[]
     for j in all_jobs.values():
@@ -197,7 +199,7 @@ def jobs(q:Search):
         if item and item['url'] not in seen:
             ranked.append(item); seen.add(item['url'])
     ranked.sort(key=lambda j:(j['score'] if j['score'] is not None else -1),reverse=True)
-    return {'jobs':ranked[:q.limit],'total_matches':len(ranked),'fetched':len(all_jobs),'errors':errors,'checked_at':datetime.now(timezone.utc).isoformat()}
+    return {'jobs':ranked[:q.limit],'total_matches':len(ranked),'fetched':len(all_jobs),'errors':errors,'sources':sources,'checked_at':datetime.now(timezone.utc).isoformat()}
 @app.post('/api/draft')
 def draft(d:Draft):
     if d.kind not in ('introduction','followup'): raise HTTPException(422,'Unknown draft type')
