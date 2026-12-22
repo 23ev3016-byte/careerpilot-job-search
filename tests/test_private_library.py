@@ -26,3 +26,22 @@ def test_private_library(tmp_path,monkeypatch):
     assert not c.get(path).json()['available']
     assert c.delete(path+'/'+practice.json()['id']).status_code==200
     assert not c.get(path).json()['items']
+
+def test_library_key_rotation_and_capacity(tmp_path,monkeypatch):
+    import library_store
+    monkeypatch.setattr(w,'DB',tmp_path/'limits.sqlite3')
+    key=tmp_path/'library.key'
+    key.write_bytes(Fernet.generate_key())
+    monkeypatch.setenv('CAREERPILOT_LIBRARY_KEY_FILE',str(key))
+    monkeypatch.setattr(library_store,'MAX_RECORDS',1)
+    c=TestClient(w.app,headers={'X-CareerPilot':'local'})
+    path='/api/workspace/private-library'
+    body={'label':'test','sections':[True]*4,'confirm':True,'days':1}
+    assert c.post(path+'/practice',json=body).status_code==422
+    body['days']=7
+    r=c.post(path+'/practice',json=body)
+    assert r.status_code==200
+    assert c.post(path+'/practice',json=body).status_code==409
+    key.write_bytes(Fernet.generate_key())
+    assert c.get(path).json()['items'][0]['locked']
+    assert c.delete(path+'/'+r.json()['id']).status_code==200

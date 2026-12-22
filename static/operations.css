@@ -29,7 +29,8 @@ button.primary,#next{background:#5548c8;color:white}
 button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--accent)}
 button:disabled{opacity:.58;cursor:not-allowed}
 :focus-visible{outline:3px solid #3984e6;outline-offset:2px}
-h1:focus{outline:none}
+h1:focus:not(:focus-visible){outline:none}
+h1:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .skip{position:absolute;top:-100px;z-index:5;background:var(--paper)}
 .skip:focus{top:0}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;background:var(--paper);border:1px solid var(--line);margin:5px 0 12px}

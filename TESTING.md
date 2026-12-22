@@ -47,3 +47,6 @@ Private library regression test added: tests/test_private_library.py. Verify con
 New recovery tests: tests/test_scan_recovery.py (retained matches, gated preparation, interrupted attempt detection and scheduled retry). Not yet executed on consolidated branch.
 
 Pipeline draft preservation and paging: JavaScript syntax and control reference checks performed. Browser test now checks note survives filtering away and back; full browser run pending.
+
+## Targeted test run, 22 December 2026
+Six isolated pytest cases passed (four for library_store.py and two for pipeline_page.py, copied exact source modules; fixture database and minimal FastAPI workspace stand-ins). Covered consent, ciphertext, expiry, wrong key, cap, download, deletion, ordered paging, filtering and SQL-like literal input. This is not full-repository integration or a dependency/security certification. Local cryptography 46.0.4 differs from required 51.x. Added full application-page and library capacity regressions for the next actual repository run. Docker missing from this test runtime; fixed missing Dockerfile COPY entries for both imported modules. Full Python, Chromium and Docker rerun remain release blockers.

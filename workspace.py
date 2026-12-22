@@ -47,6 +47,8 @@ def db():
             id INTEGER PRIMARY KEY, job_id TEXT REFERENCES applications(job_id) ON DELETE CASCADE,
             stage TEXT NOT NULL, at TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS by_job ON transitions(job_id,id);
+        CREATE INDEX IF NOT EXISTS applications_page_order ON applications(updated DESC,job_id);
+        CREATE INDEX IF NOT EXISTS applications_stage_page_order ON applications(status,updated DESC,job_id);
         CREATE TRIGGER IF NOT EXISTS first_stage AFTER INSERT ON applications BEGIN
             INSERT INTO transitions(job_id,stage,at) VALUES(new.job_id,new.status,new.updated);
         END;
@@ -729,3 +731,4 @@ import forms  # register read-only application preparation
 import coach  # register interview practice and action center
 import intelligence  # register evidence and outcome analysis
 import library_store  # opt-in encrypted resume text and coaching metrics
+import pipeline_page  # bounded read-only application list

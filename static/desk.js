@@ -174,11 +174,10 @@ function parseSavedFilter(raw){
     return [values[0],mode,score];
   }catch{return null}
 }
-let pageIndex=0,appPage=0;
+let pageIndex=0,appPage=0,appRequest=0;
 const appEdits=new Map();
 window.addEventListener('beforeunload',e=>{if(appEdits.size){e.preventDefault();e.returnValue='';}});
 function bindLists(jobs,listJobs,listApps,byId){
-  const matches=(j,q)=>j && (j.title+' '+j.company).toLowerCase().includes(q.value.trim().toLowerCase());
   function show(){
     const rows=filterJobRows(jobs,$('query').value,$('mode').value,$('scoreFilter').value);
     const size=10;
@@ -202,16 +201,25 @@ function bindLists(jobs,listJobs,listApps,byId){
     $('query').oninput();
   };
   show();
-  const draw=()=>{
-    const rows=state.applications.filter(a=>matches(byId[a.job_id],$('appQuery'))&&(!$('stage').value||a.status===$('stage').value));
-    const size=12;
-    appPage=Math.min(appPage,Math.max(0,Math.ceil(rows.length/size)-1));
-    const start=appPage*size,pager=$('appPages');
-    pager.replaceChildren(el('span',rows.length?(start+1)+'–'+Math.min(start+size,rows.length)+' of '+rows.length:'No applications match'));
-    if(start)pager.append(action('Previous applications',()=>{appPage--;draw()}));
-    if(start+size<rows.length)pager.append(action('Next applications',()=>{appPage++;draw()}));
-    listApps(rows.slice(start,start+size));
-    if(!rows.length)$('apps').append(el('p','No applications here. Save a discovery or adjust your filters.'));
+  const draw=async()=>{
+    const generation=++appRequest,size=12,pager=$('appPages'),root=$('apps');
+    const start=appPage*size;
+    pager.textContent='Loading applications…';root.setAttribute('aria-busy','true');root.replaceChildren();
+    try{
+      const query='?q='+encodeURIComponent($('appQuery').value.trim())+'&stage='+encodeURIComponent($('stage').value)+'&offset='+start+'&limit='+size;
+      const result=await api('/application-page'+query);
+      if(generation!==appRequest)return;
+      const last=Math.max(0,Math.ceil(result.total/size)-1);
+      if(appPage>last){appPage=last;return draw()}
+      for(const row of result.items)byId[row.job_id]=row.job;
+      pager.replaceChildren(el('span',result.total?(start+1)+'–'+Math.min(start+size,result.total)+' of '+result.total:'No applications match'));
+      if(start)pager.append(action('Previous applications',()=>{appPage--;draw()}));
+      if(start+size<result.total)pager.append(action('Next applications',()=>{appPage++;draw()}));
+      listApps(result.items);
+      if(!result.items.length)root.append(el('p','No applications here. Save a discovery or adjust your filters.'));
+    }catch(e){
+      if(generation===appRequest){pager.replaceChildren(el('span','Cannot load applications: '+e.message),action('Retry applications',draw))}
+    }finally{if(generation===appRequest)root.setAttribute('aria-busy','false')}
   };
   $('appQuery').oninput=$('stage').onchange=()=>{appPage=0;draw()};
   draw();

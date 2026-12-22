@@ -13,3 +13,5 @@
 8. Scan checkpoint recovery is implemented for public discovery only; exact resumable multi-agent graph and durable notification delivery remain open. Test interrupted attempts and stale-result preparation gate before release.
 
 9. Unsaved pipeline edits survive same-tab renders; server-side paging, cross-session draft storage and more thorough conflict and accessibility checks remain open. Do not persist private draft text in browser localStorage.
+
+10. Application list now uses server-side bounded pages, but full initial snapshot and offset paging under concurrent writes remain limitations; move dashboard summaries/choices to independent endpoints after full integration testing.
