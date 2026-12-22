@@ -9,8 +9,7 @@ from advanced import preview
 def prepare_review():
     with w.db() as c:
         p=w.Profile.model_validate(w.setting(c,'profile',{})).model_dump()
-        ids=set(w.setting(c,'latest_job_ids',[]))
-        jobs=[w.loads(r['data']) for r in c.execute('SELECT data FROM jobs') if w.loads(r['data'])['id'] in ids]
+        jobs=w.latest_jobs(c)
         jobs=[j for j in jobs if (j.get('score') or 0)>=max(50,p['minimum_match']) and j.get('graduation_hint',{}).get('status')!='review' and not w.fit_warnings(j,p)]
         jobs.sort(key=lambda j:(-j['score'],j['id']))
         saved=0;drafts=0;used=set()
@@ -18,7 +17,7 @@ def prepare_review():
             c.execute("INSERT OR IGNORE INTO applications(job_id,status,receipt,updated) VALUES(?,'Saved','',?)",(j['id'],w.now()))
             saved+=c.execute('SELECT changes()').fetchone()[0]
             current=c.execute('SELECT status FROM applications WHERE job_id=?',(j['id'],)).fetchone()
-            if not current or current['status'] not in ('Saved','Approved for application') or not p['name'] or drafts>=5:continue
+            if not current or current['status'] not in ('Saved','Preparing','Ready for review','Approved for application') or not p['name'] or drafts>=5:continue
             # Only user-reviewed existing contacts, one draft per recipient per preparation.
             contacts=c.execute('SELECT * FROM contacts WHERE company=? COLLATE NOCASE AND optout=0 ORDER BY email',(j['company'],)).fetchall()
             for contact in contacts:

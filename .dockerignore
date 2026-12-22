@@ -9,3 +9,7 @@ __pycache__
 .pytest_cache
 client_secret*.json
 token*.json
+
+*.auth.json
+docs/
+tests/

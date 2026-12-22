@@ -25,7 +25,7 @@ SCOPES=['https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com
 REDIRECT=os.environ.get('CAREERPILOT_GOOGLE_REDIRECT','http://127.0.0.1:8000/api/workspace/google/callback')
 GMAIL='https://gmail.googleapis.com/gmail/v1/users/me'
 CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events'
-STATUS=['Saved','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn','Not a fit']
+STATUS=['Saved','Preparing','Ready for review','Approved for application','Applied','Recruiter replied','Interview','Offer','Rejected','Withdrawn','Not a fit']
 def now(): return datetime.now(timezone.utc).isoformat()
 def fail(code,message): raise HTTPException(code,message)
 def dumps(x): return json.dumps(x,ensure_ascii=False)
@@ -40,6 +40,20 @@ def db():
         CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,data TEXT NOT NULL,seen TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
         CREATE TABLE IF NOT EXISTS applications(job_id TEXT PRIMARY KEY,status TEXT NOT NULL,receipt TEXT NOT NULL DEFAULT '',updated TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS planning(
+            job_id TEXT PRIMARY KEY REFERENCES applications(job_id) ON DELETE CASCADE,
+            notes TEXT NOT NULL, deadline TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS transitions(
+            id INTEGER PRIMARY KEY, job_id TEXT REFERENCES applications(job_id) ON DELETE CASCADE,
+            stage TEXT NOT NULL, at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS by_job ON transitions(job_id,id);
+        CREATE TRIGGER IF NOT EXISTS first_stage AFTER INSERT ON applications BEGIN
+            INSERT INTO transitions(job_id,stage,at) VALUES(new.job_id,new.status,new.updated);
+        END;
+        CREATE TRIGGER IF NOT EXISTS next_stage AFTER UPDATE OF status ON applications
+        WHEN old.status<>new.status BEGIN
+            INSERT INTO transitions(job_id,stage,at) VALUES(new.job_id,new.status,new.updated);
+        END;
         CREATE TABLE IF NOT EXISTS contacts(email TEXT PRIMARY KEY,name TEXT NOT NULL,company TEXT NOT NULL,source TEXT NOT NULL,optout INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS outreach(id TEXT PRIMARY KEY,email TEXT NOT NULL REFERENCES contacts(email),job_id TEXT,subject TEXT NOT NULL,body TEXT NOT NULL,kind TEXT NOT NULL,status TEXT NOT NULL,created TEXT NOT NULL,sent TEXT,thread TEXT,message_id TEXT,parent TEXT UNIQUE,reply TEXT,provider_id TEXT);
         CREATE TABLE IF NOT EXISTS interviews(id TEXT PRIMARY KEY,title TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,status TEXT NOT NULL,provider_id TEXT,link TEXT);
@@ -65,7 +79,7 @@ class Profile(BaseModel):
     graduation_year:int|None=Field(default=None,ge=1950,le=2100)
     minimum_match:int=Field(default=0,ge=0,le=95)
     min_monthly_inr:int=Field(default=0,ge=0,le=10000000)
-    level:str=Field(default='any',pattern='^(any|intern|entry|early)$')
+    level:str=Field(default='any',pattern='^(any|intern|entry|early|experienced)$')
     scheduled:bool=False
     auto_prepare:bool=False
     interval_hours:int=Field(default=6,ge=1,le=168)
@@ -74,6 +88,9 @@ class Application(BaseModel):
     job_id:str
     status:str
     receipt:str=Field(default='',max_length=500)
+    notes:str|None=Field(default=None,max_length=2000)
+    deadline:str|None=Field(default=None,max_length=10)
+    expected_updated:str|None=None
 class Contact(BaseModel):
     email:str=Field(max_length=254)
     name:str=Field(default='Hiring Team',max_length=120)
@@ -136,19 +153,31 @@ def enrich(j,p):
     elif desired!='any' and actual!=desired:return None
     candidate_years=p.get('experience_years')
     if candidate_years is not None and years is not None and years>candidate_years:return None
-    if candidate_years is None and desired!='any' and years is not None and years>=2:return None
+    if candidate_years is None and desired not in ('any','experienced') and years is not None and years>=2:return None
     from discovery import graduation_hint
     j['graduation_hint']=graduation_hint(j.get('description',''),p.get('graduation_year'))
     # A single matching keyword cannot justify a perfect score; cap sparse evidence.
     n=len(j.get('matched',[]))+len(j.get('missing',[]))
+    from app import skills_in
+    evidence={skill.casefold() for skill in skills_in(p.get('evidence',''))}
+    j['evidence_skills']=[skill for skill in j.get('matched',[]) if skill.casefold() in evidence]
+    j['review_flags']=[]
+    if re.search(r'\b(?:pay (?:a |the )?(?:registration|application|training) fee|send money|wire funds)\b',j.get('description',''),re.I):
+        j['review_flags'].append('Payment language detected. Verify the employer and never pay to apply.')
     score=j.get('score')
     if score is not None:
+        j['base_score']=score
+        score+=min(10,5*len(j['evidence_skills']))
         cap=55 if n<=1 else 75 if n<=3 else 95
         if j['level_hint']=='unknown':cap=min(cap,80)
         if j['level_hint']=='experienced' and p['level']=='any':cap=min(cap,65)
         j['score']=min(score,cap)
     if p.get('minimum_match',0) and (j.get('score') is None or j['score']<p['minimum_match']):return None
     return j
+# Bound expensive password checks on the single-user private server.
+from collections import deque
+auth_failures=deque(maxlen=12)
+
 @app.middleware('http')
 async def local_guard(request:Request,call_next):
     # This is a desktop-style local service, not a public multi-tenant deployment.
@@ -156,10 +185,15 @@ async def local_guard(request:Request,call_next):
         return JSONResponse({'detail':'Local workspace only'},403)
     auth_file=os.environ.get('CAREERPILOT_AUTH_FILE')
     if auth_file and request.url.path!='/api/health':
+        current=time.monotonic()
+        if len(auth_failures)==auth_failures.maxlen and current-auth_failures[0]<60:
+            return JSONResponse({'detail':'Too many failed attempts. Retry in one minute.'},429,
+                                headers={'Retry-After':'60','Cache-Control':'no-store'})
         from private_auth import check_header
         from starlette.concurrency import run_in_threadpool
         allowed=await run_in_threadpool(check_header,request.headers.get('authorization',''),auth_file)
         if not allowed:
+            if request.headers.get("authorization"):auth_failures.append(time.monotonic())
             return JSONResponse({'detail':'Private instance authentication required'},401,headers={'WWW-Authenticate':'Basic realm="CareerPilot private instance", charset="UTF-8"','Cache-Control':'no-store'})
     if request.url.path.startswith('/api/workspace') and request.method not in ('GET','HEAD','OPTIONS'):
         origin=request.headers.get('origin')
@@ -173,6 +207,7 @@ async def local_guard(request:Request,call_next):
     response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     if request.url.path.startswith('/api/workspace'):response.headers['Cache-Control']='no-store'
     return response
+app.state.workspace_enabled=True
 @app.get('/workspace')
 def workspace():return FileResponse(ROOT/'static'/'workspace.html')
 @app.get('/api/workspace')
@@ -185,7 +220,11 @@ def state():
         out=[]
         for r in c.execute('SELECT * FROM outreach ORDER BY created DESC LIMIT 200'):
             j=dict(r);j['revision']=digest(j);out.append(j)
-        return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':[dict(r) for r in c.execute('SELECT * FROM applications ORDER BY updated DESC')],'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        applications = {r['job_id']:dict(r,history=[]) for r in c.execute(
+            'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
+        for r in c.execute('SELECT * FROM transitions ORDER BY id'):
+            applications[r['job_id']]['history'].append(dict(r))
+        return {'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     for b in p.boards:
@@ -193,22 +232,30 @@ def profile(p:Profile):
     with db() as c:
         old=Profile.model_validate(setting(c,'profile',{})).model_dump()
         new=p.model_dump()
-        search_fields=('skills','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
+        search_fields=('skills','evidence','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
         if any(old[k]!=new[k] for k in search_fields):put(c,'latest_job_ids',[])
         put(c,'profile',p.model_dump());audit(c,'profile.saved','Preferences saved; scheduling '+str(p.scheduled))
     return {'ok':True}
+
+def latest_jobs(c):
+    ids=setting(c,'latest_job_ids',[])
+    if not ids:return []
+    marks=','.join('?' for _ in ids)
+    return [loads(r['data']) for r in c.execute(
+        f'SELECT data FROM jobs WHERE id IN ({marks})',ids)]
+
 
 def fit_warnings(job,profile):
     """Recheck historical queue against current settings without deleting it."""
     if not job.get('title'):return []
     p=Profile.model_validate(profile).model_dump()
-    problems=[]
+    problems=list(job.get('review_flags',[]))
     ok,_,reason=title_fit(job['title'],p['role'],p['technical_only'])
     if not ok:problems.append(reason)
     if p['location'] and not location_fit(job.get('location',''),p['location']):problems.append('Location preference not confirmed')
     years=experience_minimum(job.get('description',''))
     if p['experience_years'] is not None and years is not None and years>p['experience_years']:problems.append('Explicit experience exceeds preference')
-    if p['experience_years'] is None and p['level']!='any' and years is not None and years>=2:problems.append('Experience requires review')
+    if p['experience_years'] is None and p['level'] not in ('any','experienced') and years is not None and years>=2:problems.append('Experience requires review')
     actual=level_hint(job['title'],job.get('description',''))
     if job.get('employment_type')=='Intern' and actual!='experienced':actual='intern'
     if actual=='unknown' and years is not None and years>=2:actual='experienced'
@@ -221,6 +268,14 @@ def fit_warnings(job,profile):
     if p['minimum_match'] and (job.get('score') or 0)<p['minimum_match']:problems.append('Saved match score below current threshold')
     return problems
 
+SCAN_CANCEL=threading.Event()
+
+@app.post('/api/workspace/cancel-scan')
+def cancel_scan():
+    if not SCAN_PROGRESS['running']:fail(409,'No active scan')
+    SCAN_CANCEL.set()
+    return {'requested':True}
+
 def scan():
     if not SCAN_LOCK.acquire(False):fail(409,'Scan already running')
     try:
@@ -228,12 +283,15 @@ def scan():
         if not p['boards']:fail(422,'Add at least one company board')
         # Preserve complete successful results from provider; do not mark jobs closed from truncated rankings.
         boards=list(dict.fromkeys(p['boards']))
+        SCAN_CANCEL.clear()
         SCAN_PROGRESS.update(running=True,completed=0,total=len(boards))
         result={'jobs':[],'fetched':0,'errors':[]}
         for start in range(0,len(boards),8):
+            if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
             batch=search_jobs(Search(boards=boards[start:start+8],skills=p['skills'],role=p['role'],location=p['location'],technical_only=p['technical_only'],limit=8000))
             result['jobs'].extend(batch['jobs']);result['fetched']+=batch['fetched'];result['errors'].extend(batch['errors'])
             SCAN_PROGRESS['completed']=min(start+8,len(boards))
+        if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
         eligible.sort(key=lambda j:j['score'] if j.get('score') is not None else -1,reverse=True)
@@ -266,9 +324,23 @@ def application(a:Application):
     if a.status=='Applied' and not a.receipt.strip():fail(422,'Record the actual confirmation or receipt after submitting')
     with db() as c:
         if not c.execute('SELECT id FROM jobs WHERE id=?',(a.job_id,)).fetchone():fail(404,'Unknown job')
-        old=c.execute('SELECT receipt FROM applications WHERE job_id=?',(a.job_id,)).fetchone()
+        c.execute('BEGIN IMMEDIATE')
+        old=c.execute('SELECT * FROM applications LEFT JOIN planning USING(job_id) WHERE job_id=?',(a.job_id,)).fetchone()
+        if a.expected_updated is not None and (not old or old['updated']!=a.expected_updated):
+            fail(409,'Application changed. Reload before editing.')
+        if old and a.status=='Saved' and a.expected_updated is None and old['status']!='Saved':
+            fail(409,'Already tracked. Change the stage in Applications.')
+        if a.deadline:
+            from datetime import date
+            try:
+                if date.fromisoformat(a.deadline).isoformat()!=a.deadline:raise ValueError
+            except ValueError:fail(422,'Use YYYY-MM-DD for the deadline')
         receipt=a.receipt.strip() or (old['receipt'] if old else '')
         c.execute('INSERT INTO applications VALUES(?,?,?,?) ON CONFLICT(job_id) DO UPDATE SET status=excluded.status,receipt=excluded.receipt,updated=excluded.updated',(a.job_id,a.status,receipt,now()))
+        if a.notes is not None or a.deadline is not None:
+            notes=a.notes if a.notes is not None else (old and old['notes'] or '')
+            deadline=a.deadline if a.deadline is not None else (old and old['deadline'] or '')
+            c.execute('INSERT OR REPLACE INTO planning VALUES(?,?,?)',(a.job_id,notes,deadline))
         audit(c,'application.status',a.job_id+' '+a.status)
     return {'ok':True}
 @app.post('/api/workspace/contact')
@@ -443,7 +515,7 @@ def check_replies():
             with db() as c:
                 c.execute("UPDATE outreach SET status='replied',reply=? WHERE id=? AND status='sent'",(dumps({'from':h.get('from'),'subject':h.get('subject'),'date':date.isoformat(),'id':m.get('id'),'message_id':h.get('message-id')}),r['id']))
                 c.execute("UPDATE outreach SET status='cancelled' WHERE parent=? AND status='draft'",(r['id'],))
-                c.execute("UPDATE applications SET status='Recruiter replied',updated=? WHERE job_id=? AND status IN ('Saved','Approved for application','Applied')",(now(),r['job_id']))
+                c.execute("UPDATE applications SET status='Recruiter replied',updated=? WHERE job_id=? AND status IN ('Saved','Preparing','Ready for review','Approved for application','Applied')",(now(),r['job_id']))
                 audit(c,'outreach.reply',r['id'])
             count+=1;break
     from workflow import check_application_replies

@@ -1,0 +1,43 @@
+# Verification record
+
+Executed on Linux in Codex Cloud with Python 3.12, system Chromium, Node and Docker. Use a fresh virtual environment without real credentials. In a POSIX shell from the repository root run
+
+```sh
+python -m pip install -r requirements-dev.txt playwright
+python -m pytest -q
+python -m pip check
+PYTHONPATH=. python tests/test_ranking_labels.py
+node browser-assistant/test.js
+for f in static/*.js browser-assistant/*.js; do node --check "$f" || exit 1; done
+CHROMIUM=/usr/bin/chromium python scripts/browser_smoke.py
+```
+
+For bundled Chromium, install with python -m playwright install chromium and omit CHROMIUM. CAPTURE=1 regenerates the redesigned screenshots and runs the synthetic rendering stress check. No actual applications or mail were sent.
+
+- Base 055c328 passed 67 tests. Final run passed 76 with five FastAPI lifespan and TestClient deprecation warnings. Extension simulation, JavaScript syntax and pip check passed.
+- Chromium checked 15 routes at 1440, 820 and 390 pixels wide by 900 high, profile upload, mocked scan, queue, stage and notes, resume comparison, local assistant, theme, analytics and disabled Google test. A viewport transition race was fixed by waiting for the menu state. Three consecutive repeat runs passed. This covers selected journeys and basic accessibility signals, not every control, contrast combination, screen reader or browser.
+- Docker built with a trusted build CA. A network-disabled, read-only container with temporary writable /data and /tmp passed UID 10001, root dashboard and empty workspace API checks. The first builds exposed certificate and file-permission problems. No production volume was mounted.
+- pip-audit against the frozen development environment including transitive packages reported no known advisories after the vault dependency upgrade. This is a point-in-time Linux result. Windows-only dependencies and the base OS were not audited.
+- A public Greenhouse response for GitLab was nonempty during the check. Board availability changes. No listing was imported into personal storage. Other test records and all screenshots are synthetic.
+
+## Matching evaluation
+
+The hand-labelled fixture in tests/test_ranking_labels.py contains 16 synthetic title, description and location combinations for a software engineer in India with Python and SQL. Seven were marked relevant for review. Rank acceptance defines a positive, with descending score and stable fixture order for ties. Precision, recall and precision at five went from 0.667, 0.857 and 0.8 to 1.0, 1.0 and 1.0 after title rule changes. This small development set informed the changes. It measures neither generalization nor real hiring outcomes. The separate evidence and fee test checks the post-ranking stage.
+
+## Performance
+
+In Chromium at 1440 pixels, a mocked scan result was duplicated to 500 IDs. Five synchronous render calls included forced layout. Baseline times in milliseconds were 69.5, 76.1, 98.9, 80.8 and 105.9. With pages of ten, a repeat measured 12.8, 16.3, 14.6, 14.8 and 11.9. Median moved from 80.8 to 14.6 ms. This exceeds the normal top-100 shortlist and excludes provider latency. Review queries now fetch current IDs directly. The initial snapshot still loads historical jobs and the pipeline builds all matching cards. Large history, memory growth and real network latency need additional measurement.
+
+## Screenshots
+
+| View | Desktop | Tablet | Mobile |
+| --- | --- | --- | --- |
+| before | [1440](docs/screenshots/before-1440.png) | [820](docs/screenshots/before-820.png) | [390](docs/screenshots/before-390.png) |
+| dashboard | [1440](docs/screenshots/dashboard-1440.png) | [820](docs/screenshots/dashboard-820.png) | [390](docs/screenshots/dashboard-390.png) |
+| discover | [1440](docs/screenshots/discover-1440.png) | [820](docs/screenshots/discover-820.png) | [390](docs/screenshots/discover-390.png) |
+| applications | [1440](docs/screenshots/applications-1440.png) | [820](docs/screenshots/applications-820.png) | [390](docs/screenshots/applications-390.png) |
+| profile | [1440](docs/screenshots/profile-1440.png) | [820](docs/screenshots/profile-820.png) | [390](docs/screenshots/profile-390.png) |
+| practice | [1440](docs/screenshots/practice-1440.png) | [820](docs/screenshots/practice-820.png) | [390](docs/screenshots/practice-390.png) |
+
+## Consolidated review branch
+The preceding results belong to Codex commit 161d0ecbb6cb1347142a97ee11765dc6dec1d591. After consolidation, JavaScript parsing and nine pure filter assertions passed in the connector JavaScript environment; the new Node test is scripts/test-desk-filters.js. Three saved dashboard images (1440, 820 and 390) were visually inspected. The changed Chromium suite and full Python/Docker tests must be rerun on this branch. On Windows use verify-local.ps1 -Browser. On Linux use the commands above plus node scripts/test-desk-filters.js. Saved filter format accepts legacy two-element arrays.

@@ -1,0 +1,9 @@
+# Next work
+
+1. Preserve unsaved edits across refreshes and large pipeline searches. Measure historical SQLite growth and introduce server-side paging without dropping exports.
+2. Gather a separate consented evaluation set across engineering families and regions. Validate title exceptions, stale listings, compensation and cross-provider duplicates before expanding automation.
+3. Design encrypted opt-in retention for resume versions and coaching history, with explicit expiry and erasure. Keep user-approved evidence as the only source of claims.
+4. Extend durable task checkpoints and local notifications. Keep every outbound action outside retry loops.
+5. Test Windows, macOS, keyboard-only and assistive technology journeys. Require separate authorization for any live message, calendar or application test.
+
+6. Consolidation acceptance gate: rerun the full test suite and new discovery filters on careerpilot-v18-review; inspect final screenshots, verify backup/restore with a synthetic upgrade, and review PR #2 without merging automatically.

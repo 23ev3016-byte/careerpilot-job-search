@@ -29,8 +29,8 @@ class Queue(BaseModel):
 @app.post('/api/workspace/shortlist')
 def shortlist(x:Queue):
     with db() as c:
-        ids=set(setting(c,'latest_job_ids',[]))
-        items=[loads(r['data']) for r in c.execute('SELECT data FROM jobs') if loads(r['data'])['id'] in ids]
+        from workspace import latest_jobs
+        items=latest_jobs(c)
         from workspace import fit_warnings,Profile
         p=setting(c,'profile',Profile().model_dump())
         items=[j for j in items if j.get('score') is not None and j['score']>=x.threshold and not fit_warnings(j,p)]

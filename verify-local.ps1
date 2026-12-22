@@ -12,10 +12,11 @@ Run-Step "Install open-source test dependencies" {& $python -m pip install -r re
 Run-Step "Compile Python" {& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py}
 Run-Step "Backend regression tests" {& $python -m pytest -q}
 if(Get-Command node -ErrorAction SilentlyContinue){
- foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","static/shell.js","browser-assistant/popup.js")){
+ foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","static/desk.js","browser-assistant/popup.js")){
   Run-Step "JavaScript syntax: $file" {node --check $file}
  }
  Run-Step "Browser assistant simulated forms" {node browser-assistant/test.js}
+ Run-Step "Discovery filter rules" {node scripts/test-desk-filters.js}
 }else{Write-Warning "Node.js unavailable; extension tests not executed."}
 if($Browser){
  Run-Step "Install Playwright" {& $python -m pip install playwright}

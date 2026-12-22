@@ -69,3 +69,74 @@ def test_no_oauth_without_config(client,monkeypatch):
 def test_clear(client):
     seed(client);assert client.post('/api/workspace/clear',json={'confirm':True}).status_code==200
     assert client.get('/api/workspace').json()['jobs']==[]
+
+
+def test_application_journal(client):
+    job = seed(client)
+    def save(stage, **fields):
+        return client.post('/api/workspace/application', json=dict(job_id=job,status=stage,**fields))
+    def record():
+        return client.get('/api/workspace').json()['applications'][0]
+
+    assert save('Preparing', notes='Personal note', deadline='2028-02-30').status_code == 422
+    assert save('Preparing', notes='Personal note', deadline='2028-02-29').is_success
+    version = record()['updated']
+    assert save('Applied', receipt='receipt', expected_updated=version).is_success
+    assert save('Saved').status_code == 409
+    assert save('Offer', expected_updated=version).status_code == 409
+    assert save('Interview').is_success
+    row = record()
+    assert row['receipt']=='receipt' and row['notes']=='Personal note'
+    assert [x['stage'] for x in row['history']]==['Preparing','Applied','Interview']
+    assert client.post('/api/workspace/clear',json={'confirm':True}).is_success
+    with w.db() as db:
+        for table in ['planning','transitions']:
+            assert not db.execute('SELECT * FROM '+table).fetchall()
+
+
+def test_cancel_keeps_snapshot(client):
+    job = seed(client)
+    def cancel(*args):
+        assert w.cancel_scan()['requested']
+        return dict(jobs=[], fetched=0, errors=[])
+    with patch('workspace.search_jobs',side_effect=cancel):
+        assert client.post('/api/workspace/scan',json={}).status_code==409
+    assert client.get('/api/workspace').json()['latest_job_ids']==[job]
+    assert not w.SCAN_LOCK.locked()
+    assert seed(client)==job
+
+
+def test_macro_upload(client):
+    import io, zipfile
+    data=io.BytesIO()
+    with zipfile.ZipFile(data,'w') as doc:
+        doc.writestr('word/vbaProject.bin',b'fixture')
+    from app import parse_resume
+    with pytest.raises(ValueError,match='Macro'):
+        parse_resume(data.getvalue(),'.docx')
+
+
+def test_snapshot_roundtrip(client,tmp_path,monkeypatch):
+    from scripts.snapshot import snapshot
+    job=seed(client)
+    assert client.post('/api/workspace/application',json={'job_id':job,'status':'Saved','notes':'fixture'}).is_success
+    backup=tmp_path/'backup.sqlite3'
+    restored=tmp_path/'restored.sqlite3'
+    snapshot(w.DB,backup)
+    with pytest.raises(FileExistsError):
+        snapshot(backup,w.DB)
+    snapshot(backup,restored)
+    monkeypatch.setattr(w,'DB',restored)
+    row=client.get('/api/workspace').json()['applications'][0]
+    assert row['notes']=='fixture' and row['history'][0]['stage']=='Saved'
+
+
+def test_rolling_activity(client):
+    job=seed(client)
+    for stage in ('Saved','Applied','Interview','Offer'):
+        assert client.post('/api/workspace/application',json={
+            'job_id':job,'status':stage,'receipt':'fixture' if stage=='Applied' else ''}).is_success
+    totals=client.get('/api/workspace/progress').json()['periods']
+    assert totals['7']==totals['1']
+    assert totals['7']['applied_with_receipt']==totals['7']['offer_stage']==1
+    assert totals['1']['outreach_drafts_created']==0

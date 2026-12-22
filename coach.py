@@ -46,9 +46,32 @@ def action_center():
         elif scan.get('status')=='partial':items.append({'tab':'discover','label':'Some job boards failed; review scan report','count':None})
         if uncertain:items.append({'tab':'outreach','label':'Review uncertain delivery attempts in Gmail before retrying','count':uncertain})
         if drafts:items.append({'tab':'outreach','label':'Review prepared email drafts','count':drafts})
-        pending=statuses.get('Saved',0)+statuses.get('Approved for application',0)
+        pending=sum(statuses.get(k,0) for k in ('Saved','Preparing','Ready for review','Approved for application'))
         if pending:items.append({'tab':'applications','label':'Review saved applications','count':pending})
         if statuses.get('Recruiter replied',0):items.append({'tab':'applications','label':'Review recruiter replies','count':statuses['Recruiter replied']})
         if upcoming:items.append({'tab':'interviews','label':'Prepare for interviews in the next seven days','count':upcoming})
         if not w.TOKEN.get('access_token'):items.append({'tab':'outreach','label':'Connect or restore Google (optional)','count':None})
         return {'items':items,'last_scan':scan.get('at'),'scheduled':bool(profile.get('scheduled')),'auto_prepare':bool(profile.get('auto_prepare')),'note':'Review queue only. No external action has been taken.'}
+
+
+@w.app.get('/api/workspace/progress')
+def progress():
+    """Rolling local activity. Never infer a submission from a status alone."""
+    end=datetime.now(timezone.utc)
+    periods={}
+    with w.db() as c:
+        for days in (1,7):
+            window=((end-timedelta(days=days)).isoformat(),end.isoformat())
+            def count(sql):
+                return c.execute(sql,window).fetchone()[0]
+            periods[str(days)]={
+                'scan_reports':count("SELECT count(*) FROM audit WHERE action='jobs.scan' AND at BETWEEN ? AND ?"),
+                'applications_touched':count("SELECT count(*) FROM applications WHERE updated BETWEEN ? AND ?"),
+                'applied_with_receipt':count("""SELECT count(DISTINCT t.job_id) FROM transitions t
+                    JOIN applications a USING(job_id) WHERE t.stage='Applied' AND a.receipt<>''
+                    AND t.at BETWEEN ? AND ?"""),
+                'interview_stage':count("SELECT count(DISTINCT job_id) FROM transitions WHERE stage='Interview' AND at BETWEEN ? AND ?"),
+                'offer_stage':count("SELECT count(DISTINCT job_id) FROM transitions WHERE stage='Offer' AND at BETWEEN ? AND ?"),
+                'outreach_drafts_created':count("SELECT count(*) FROM outreach WHERE created BETWEEN ? AND ?"),
+            }
+    return {'as_of':end.isoformat(),'periods':periods}

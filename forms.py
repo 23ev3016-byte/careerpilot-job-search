@@ -77,7 +77,7 @@ def readiness():
     with w.db() as c:
         rows=c.execute("""SELECT j.data FROM jobs j JOIN applications a ON a.job_id=j.id
             LEFT JOIN email_applications e ON e.job_id=j.id
-            WHERE a.status IN ('Saved','Approved for application') AND e.job_id IS NULL
+            WHERE a.status IN ('Saved','Preparing','Ready for review','Approved for application') AND e.job_id IS NULL
             ORDER BY a.updated DESC LIMIT 8""").fetchall()
         jobs=[w.loads(row['data']) for row in rows]
     if not jobs:return {'items':[],'submitted':0,'note':'No unattempted saved applications to check.'}
@@ -93,7 +93,7 @@ def pending_mismatches(c):
     p=w.setting(c,'profile',w.Profile().model_dump())
     rows=c.execute("""SELECT j.data FROM jobs j JOIN applications a ON a.job_id=j.id
         LEFT JOIN email_applications e ON e.job_id=j.id
-        WHERE a.status IN ('Saved','Approved for application') AND e.job_id IS NULL AND a.receipt=''
+        WHERE a.status IN ('Saved','Preparing','Ready for review','Approved for application') AND e.job_id IS NULL AND a.receipt=''
         ORDER BY a.updated DESC""").fetchall()
     items=[]
     for row in rows:
@@ -116,7 +116,7 @@ def dismiss_mismatches(x:DismissMismatch):
         requested=set(x.job_ids)
         if not requested<=current:w.fail(409,'Queue or preferences changed; review the current list again')
         for job_id in sorted(requested):
-            c.execute("UPDATE applications SET status='Not a fit',updated=? WHERE job_id=? AND status IN ('Saved','Approved for application') AND receipt=''",(w.now(),job_id))
+            c.execute("UPDATE applications SET status='Not a fit',updated=? WHERE job_id=? AND status IN ('Saved','Preparing','Ready for review','Approved for application') AND receipt=''",(w.now(),job_id))
             w.audit(c,'application.fit.dismissed',job_id)
         # Cancel only unsent introduction drafts for these dismissed jobs.
         for job_id in sorted(requested):

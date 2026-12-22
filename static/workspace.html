@@ -1,7 +1,456 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CareerPilot AI · Operations</title><link rel="stylesheet" href="/static/style.css"><style>body{display:block}main{margin:auto;max-width:1250px}header{margin-bottom:16px}nav{display:flex;flex-wrap:wrap;gap:6px}nav button{background:#e0e9dd;color:#183b32}nav button.active{background:#183b32;color:#fff}.panel{margin-top:20px}.actions{display:flex;gap:8px;flex-wrap:wrap}.muted{color:#65776a;font-size:13px}.job textarea{min-height:140px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.job a{overflow-wrap:anywhere}input[type=checkbox]{width:auto;display:inline}.count{font-size:24px;font-weight:bold}@media(max-width:700px){.grid2{grid-template-columns:1fr}}</style><link rel="stylesheet" href="/static/operations.css"></head><body class="career-shell"><a class="skip-link" href="#mainWorkspace">Skip to workspace</a><aside class="workspace-sidebar" id="workspaceSidebar"><div class="brand-block"><div class="brand-mark" aria-hidden="true">CP</div><div><strong>CareerPilot</strong><small>Personal workspace</small></div></div><nav id="nav" aria-label="Workspace navigation"></nav><div class="sidebar-end"><button type="button" id="themeToggle" class="shell-button" aria-pressed="false">Dark mode</button><a href="/">Original MVP</a><span>Private · review before sending</span></div></aside><main id="mainWorkspace" tabindex="-1"><header class="workspace-header"><div class="heading-block"><button type="button" id="menuToggle" class="shell-button" aria-expanded="false" aria-controls="workspaceSidebar">Menu</button><div><p class="eyebrow">CAREERPILOT / v1.8</p><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Your career, organized.</p></div></div><div class="workspace-tag">Private workspace</div></header><div id="notice" role="status" aria-live="polite"></div><div id="metrics" class="stats"></div><section class="panel" id="home"><h2>Today’s action center</h2><p class="muted">Review job matches, prepared drafts and upcoming interviews. Nothing is sent automatically.</p><button class="secondary" id="refreshActions">Refresh action center</button><button class="primary" id="runCycle">Scan & prepare today’s review queue</button><p id="cycleResult" role="status"></p><div id="actionItems"></div><details class="tool-group"><summary>Automation health</summary><button id="automationHealth" class="secondary">Check scheduler status</button><div id="automationResult"></div></details><details class="tool-group"><summary>Explainable job decisions</summary><button id="decisionBrief" class="secondary">Analyze current matches</button><div id="decisionResults"></div></details></section><section class="panel" id="profile" hidden><h2>Candidate & discovery settings</h2><div class="grid2"><div><form id="upload"><label>Resume PDF / DOCX / TXT<input id="cv" type="file" accept=".pdf,.docx,.txt" required></label><button class="secondary">Extract skills</button></form><label>Name<input id="name"></label><label>Skills (comma separated)<textarea id="skills"></textarea></label><label>Verified experience / achievements<textarea id="evidence"></textarea></label></div><div><label>Target roles (comma-separated alternatives)<input id="role" placeholder="e.g. Electrical Engineer, Embedded Systems, Data Analyst"></label><label><input type="checkbox" id="technicalOnly" checked> Technical and engineering titles only</label><p class="muted">Exclude unrelated compliance, recruiting, finance and sales roles unless their title clearly identifies a technical job. Disable for non-technical careers.</p><label>Location alternatives<input id="location"></label><details class="tool-group"><summary>Company source configuration</summary><label>Public ATS boards (one per line; e.g. greenhouse:stripe)<textarea id="boards"></textarea></label></details><label>Minimum monthly INR (unknown salary excluded when set)<input id="salary" type="number" min="0"></label><label>Level hint<select id="level"><option value="any">Any</option><option value="intern">Intern / trainee</option><option value="entry">Entry-level</option><option value="early">Internships + entry-level</option></select></label><details class="tool-group" open><summary>Eligibility & automation preferences</summary><label><input type="checkbox" id="scheduled"> Scheduled scans & reply checks while server runs</label><label>Professional experience in years (optional)<input id="experienceYears" type="number" min="0" max="50"></label><label>Graduation year (optional)<input id="graduationYear" type="number" min="1950" max="2100"></label><label>Minimum skill match (0 = off)<input id="minimumMatch" type="number" min="0" max="95"></label><label><input type="checkbox" id="autoPrepare"> Prepare top matches and review-only outreach drafts after scans</label><label>Scan interval in hours<input id="interval" type="number" min="1" max="168"></label></details></div></div><button class="primary" id="save">Save settings</button></section>
-<section class="panel" id="discover" hidden><h2>Company & job intelligence</h2><details><summary>Search additional job platforms manually</summary><p class="muted">Opens ordinary public search pages; no scraping, login automation or submission.</p><div class="actions" id="portalLinks"></div></details><p class="muted">Live results come from your configured boards, not an invented company database. Salary/level/skill matches are heuristic. Only latest scan matches are shown. Historical applications are retained. Last seen does not guarantee a role is open.</p><div class="actions"><button class="primary" id="scan">Scan company boards</button><button class="secondary" id="shortlist">Save top 10 matches (50+ score)</button></div><button class="secondary" id="prepareReview">Prepare review queue & drafts</button><p id="queueResult" role="status"></p><p id="scanProgress" role="status"></p><details class="tool-group"><summary>Latest scan report</summary><pre id="scanreport"></pre></details><details><summary>Responding company boards (last scan)</summary><div id="respondingBoards"></div></details><div id="companies"></div><div class="filter-bar"><label>Search results<input id="jobFilter" type="search" placeholder="Role, company, location"></label><label>Minimum match<select id="jobScoreFilter"><option value="0">All scores</option><option value="50">50+</option><option value="70">70+</option><option value="85">85+</option></select></label><span id="jobFilterCount" role="status"></span></div><div id="jobs"></div><button id="moreJobs" type="button" class="secondary" hidden>Show more jobs</button></section>
-<section class="panel" id="applications" hidden><h2>Application approval & tracking</h2><p class="muted">Approve a job to prepare an application, then open the provider's official form. Confirm a real receipt after submission. No universal auto-submit is claimed.</p><button class="secondary" id="checkReadiness">Check application readiness</button><button class="secondary" id="reviewMismatches">Review unsuitable saved jobs</button><div id="mismatchResults"></div><div id="readinessResults"></div><div class="filter-bar"><label>Search applications<input id="appFilter" type="search" placeholder="Role or company"></label><label>Stage<select id="appStageFilter"><option value="">All stages</option><option>Saved</option><option>Approved for application</option><option>Applied</option><option>Recruiter replied</option><option>Interview</option><option>Offer</option><option>Rejected</option><option>Withdrawn</option><option>Not a fit</option></select></label><span id="appFilterCount" role="status"></span></div><div id="apps"></div><button id="moreApps" type="button" class="secondary" hidden>Show more applications</button><section id="formAssist" hidden><h3>Official application checklist</h3><div id="formRequirements"></div><p class="muted">Enter only facts you are comfortable copying into the official employer form. These answers are not stored or submitted.</p><div class="grid2"><label>Full name<input id="answerName"></label><label>Given name (optional)<input id="answerFirst"></label><label>Family name (optional)<input id="answerLast"></label><label>Email<input id="answerEmail" type="email"></label><label>Phone<input id="answerPhone"></label><label>Portfolio URL<input id="answerPortfolio"></label><label>Availability<input id="answerAvailability"></label><label>Experience<input id="answerExperience"></label><label>Education<input id="answerEducation"></label></div><label>Cover note<textarea id="answerCover"></textarea></label><button id="prepareAnswers" class="primary">Prepare copyable answers</button><textarea id="preparedAnswers" rows="9" readonly></textarea><button id="copyFormAssist" class="secondary">Copy standard fields for browser assistant</button><p class="muted">Optional free Chrome/Edge extension in browser-assistant/. Only supported employer-hosted ATS forms; review before submitting.</p></section></section>
-<section class="panel" id="contacts" hidden><h2>Professional recruiter directory</h2><p>Only add publicly listed professional contact details, with source evidence. No guessed emails or scraping. Company should match board identifier.</p><button id="suggestContacts" class="secondary">Find hiring contacts from top matches</button><button id="companyResearch" class="secondary">Research matched company career boards</button><div id="companyResearchResults"></div><div id="suggestedContacts"></div><details class="tool-group"><summary>Add a verified contact manually</summary><form id="contactform"><div class="grid2"><label>Work email<input id="email" type="email" required></label><label>Contact name<input id="contactname"></label><label>Company board identifier<input id="company" required></label><label>Public professional source URL<input id="source" type="url" required></label></div><button class="primary">Save contact</button></form></details><div id="directory"></div></section>
-<section class="panel" id="outreach" hidden><h2>Outreach & reply inbox</h2><p id="googleStatus"></p><details class="tool-group"><summary>Google connection & diagnostics</summary><label><input type="checkbox" id="rememberGoogle"> Remember connection securely (Windows vault or configured encrypted server storage)</label><div class="actions"><button class="secondary" id="restoreGoogle">Restore remembered Google connection</button><button class="secondary" id="forgetGoogle">Forget saved connection</button></div><div class="actions"><button class="primary" id="connect">Connect my Google account</button><button class="secondary" id="selfTest" disabled>Send test email to myself</button><span id="selfTestResult" role="status"></span><button class="secondary" id="disconnect">Disconnect Google</button></div></details><div class="actions"><button class="secondary" id="replies">Check replies</button><button class="secondary" id="followups">Generate due follow-up drafts</button></div><details class="tool-group" open><summary>Compose a new outreach draft</summary><form id="draftform"><label>Matched job<select id="jobselect" required></select></label><label>Saved professional contact<select id="contactselect" required></select></label><label>Relevant verified accomplishment<textarea id="draftEvidence"></textarea></label><button class="primary">Create outreach draft</button></form></details><p class="muted">Review each message before sending. Limit: five sends/day and one/contact/week. A reply cancels pending follow-ups. No message is sent by the scheduler.</p><div id="drafts"></div></section>
-<section class="panel" id="interviews" hidden><h2>Interview calendar</h2><div class="actions"><button class="secondary" id="calendarTest" disabled>Test Calendar connection</button><button class="secondary" id="calendarCleanup" disabled>Cleanup test event</button></div><p id="calendarTestResult" role="status"></p><h3>Interview preparation</h3><label>Choose a matched or saved job<select id="coachJob"></select></label><button id="makeCoach" class="primary">Prepare interview practice</button><div id="coachResult"></div><details class="tool-group"><summary>Private voice rehearsal</summary><p class="muted">Practice aloud with local device speech and recording. No microphone recording or transcript is uploaded. Local voice availability depends on your browser and operating system.</p><label>Practice question<textarea id="voiceQuestion" rows="3"></textarea></label><div class="actions"><button class="secondary" id="speakQuestion">Read question using local voice</button><button class="secondary" id="recordAnswer">Record my answer</button><button class="secondary" id="stopAnswer" disabled>Stop recording</button><button class="secondary" id="discardAnswer">Discard recording</button></div><p id="voiceStatus" role="status"></p><audio id="voicePlayback" controls hidden></audio></details><p>Reserve confirmed interview time in your own Google Calendar. This does not invite the recruiter or negotiate a meeting.</p><form id="interviewform"><label>Interview title<input id="title" required></label><label>Starts (your computer's timezone)<input id="start" type="datetime-local" required></label><label>Ends<input id="end" type="datetime-local" required></label><button class="primary">Review & add to calendar</button></form><div id="events"></div></section>
-<section class="panel" id="advanced" hidden><h2>Career agent studio</h2><details class="tool-group"><summary>Company discovery settings</summary><button id="loadBoards" class="secondary">Load India/technology starter boards</button><div id="boardSources"></div><button id="expandedBoards" class="secondary">Load expanded company seeds</button><button id="ashbyBoards" class="secondary">Add Ashby company seeds</button><p id="expandedCount" class="muted">Seed identifiers must be checked by a scan; no guarantee every board is active.</p></details><details class="tool-group" open><summary>Tailored application pack</summary><label>Job<select id="advancedJob"></select></label><label><input id="localAI" type="checkbox"> Optional local Ollama model</label><button id="makePack" class="primary">Prepare tailored pack</button><button id="findContacts" class="secondary">Find official hiring contacts</button><div id="contactEvidence"></div><textarea id="packResult" rows="10"></textarea></details><details class="tool-group"><summary>Resume evidence alignment</summary><p class="muted">Upload a resume for this job. Only exact source evidence is displayed; no credentials or accomplishments are invented.</p><input id="evidenceResume" type="file" accept=".pdf,.docx,.txt"><button id="alignResume" class="secondary">Analyze resume evidence</button><button id="downloadResume" class="secondary">Download tailored DOCX draft</button><p class="muted">Reformats extracted text in its original order and emphasizes job-matching keywords. Review layout, dates and every fact before using; original visual formatting is not preserved.</p><button id="rankEvidence" class="secondary">Rank original evidence with local AI</button><div id="rankEvidenceResult"></div><div id="resumeAlignment"></div></details><details class="tool-group"><summary>Employer-authorized email application</summary><p>Only when an official listing explicitly requests email applications. Verify the source, review the message and attachment, then confirm sending.</p><button id="findEmail" class="secondary">Check official listing</button><div id="emailEvidence"></div><form id="applyForm"><label>Application email<select id="applyRecipient" required></select></label><label>Subject<input id="applySubject" required maxlength="180"></label><label>Message<textarea id="applyBody" required maxlength="6000"></textarea></label><label>PDF/DOCX resume<input id="applyResume" type="file" accept=".pdf,.docx" required></label><button class="primary">Review and send application</button></form></details><details class="tool-group"><summary>Recruiter reply assistant</summary><label>Incoming reply<select id="replyChoice"></select></label><button id="previewReply" class="secondary">Read reply preview</button><pre id="replyPreview"></pre><button id="analyzeReply" class="secondary">Analyze reply signals</button><p id="replySignals" role="status"></p><label>Verified answer / availability<textarea id="replyFacts"></textarea></label><button id="draftReply" class="primary">Create reply draft</button></details></section><section class="panel" id="analytics" hidden><h2>Strategy analytics & activity</h2><div id="funnel"></div><button id="outcomeMetrics" class="secondary">Load actual outcome metrics</button><div id="outcomeResults"></div><details class="tool-group"><summary>Activity history</summary><div id="audit"></div></details><details class="tool-group"><summary>Data export & privacy</summary><div class="actions"><button id="export" class="secondary">Export workspace JSON</button><button id="clear" class="secondary danger-button">Delete local workspace data</button></div></details></section><footer>Local prototype only. No public deployment, automatic applications, bulk messages or fabricated eligibility claims.</footer></main><script src="/static/workspace.js" defer></script><script src="/static/advanced.js" defer></script><script src="/static/shell.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerPilot AI</title>
+<link rel="stylesheet" href="/static/operations.css">
+</head>
+<body>
+<a class="skip" href="#heading">Skip navigation</a>
+<aside id="rail">
+<div class="brand">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+<rect width="32" height="32" rx="9" fill="#6557da"/>
+<path d="M6 15L26 6 17 26 14 18Z" fill="white"/>
+<path d="M14 18L22 10" stroke="#6557da" stroke-width="2"/>
+</svg>CareerPilot</div>
+<nav id="nav" aria-label="Workspace">
+</nav>
+<a href="/classic">Classic workspace</a>
+</aside>
+<main>
+<header>
+<button id="menu" aria-label="Toggle navigation" aria-controls="rail">☰</button>
+<span id="crumb">Workspace</span>
+<button id="theme">Dark mode</button>
+</header>
+<div id="notice" role="status" aria-live="polite">Loading your workspace…</div>
+<h1 id="heading" tabindex="-1">
+</h1>
+<section class="panel" id="dashboard" hidden>
+<div class="hero">
+<div>
+<h2 id="welcome">
+</h2>
+<p id="summary">
+</p>
+</div>
+<button class="primary" id="next">
+</button>
+</div>
+<div id="metrics">
+</div>
+<div class="grid2">
+<article>
+<h2>Up next</h2>
+<div id="nextSteps">
+</div>
+</article>
+<article>
+<h2>Recent activity</h2>
+<div id="recent">
+</div>
+</article>
+</div>
+<form id="assistant">
+<label for="ask">Ask CareerPilot · local shortcuts</label>
+<div class="actions">
+<input id="ask" required maxlength="180" placeholder="Show my strongest matches">
+<button class="primary">Ask</button>
+</div>
+<p id="answer" role="status">
+</p>
+</form>
+</section>
+<section class="panel" id="learning" hidden>
+<h2>Skill gaps & weekly goals</h2>
+<div id="goals">
+</div>
+</section>
+<section class="panel" id="home" hidden>
+<h2>Today’s action center</h2>
+<p class="muted">Review job matches, prepared drafts and upcoming interviews. Nothing is sent automatically.</p>
+<button class="secondary" id="refreshActions">Refresh action center</button>
+<button class="primary" id="runCycle">Scan & prepare today’s review queue</button>
+<p id="cycleResult" role="status">
+</p>
+<div id="actionItems">
+</div>
+<h3>Automation health</h3>
+<button id="automationHealth" class="secondary">Check scheduler status</button>
+<div id="automationResult">
+</div>
+<h3>Explainable job decisions</h3>
+<button id="decisionBrief" class="secondary">Analyze current matches</button>
+<div id="decisionResults">
+</div>
+</section>
+<section class="panel" id="profile" hidden>
+<h2>Candidate & discovery settings</h2>
+<div class="grid2">
+<div>
+<form id="upload">
+<label>Resume PDF / DOCX / TXT<input id="cv" type="file" accept=".pdf,.docx,.txt" required>
+</label>
+<button class="secondary">Extract skills</button>
+</form>
+<label>Name<input id="name">
+</label>
+<label>Skills (comma separated)<textarea id="skills">
+</textarea>
+</label>
+<label>Verified experience / achievements<textarea id="evidence">
+</textarea>
+</label>
+</div>
+<div>
+<label>Target roles (comma-separated alternatives)<input id="role" placeholder="e.g. Electrical Engineer, Embedded Systems, Data Analyst">
+</label>
+<label>
+<input type="checkbox" id="technicalOnly" checked> Technical and engineering titles only</label>
+<p class="muted">Exclude unrelated compliance, recruiting, finance and sales roles unless their title clearly identifies a technical job. Disable for non-technical careers.</p>
+<label>Location alternatives<input id="location">
+</label>
+<label>Public ATS boards (one per line; e.g. greenhouse:stripe)<textarea id="boards">
+</textarea>
+</label>
+<details>
+<summary>Eligibility & automation</summary>
+<label>Minimum monthly INR (unknown salary excluded when set)<input id="salary" type="number" min="0">
+</label>
+<label>Level hint<select id="level">
+<option value="experienced">Experienced</option>
+<option value="any">Any</option>
+<option value="intern">Intern / trainee</option>
+<option value="entry">Entry-level</option>
+<option value="early">Internships + entry-level</option>
+</select>
+</label>
+<label>
+<input type="checkbox" id="scheduled"> Scheduled scans & reply checks while server runs</label>
+<label>Professional experience in years (optional)<input id="experienceYears" type="number" min="0" max="50">
+</label>
+<label>Graduation year (optional)<input id="graduationYear" type="number" min="1950" max="2100">
+</label>
+<label>Minimum skill match (0 = off)<input id="minimumMatch" type="number" min="0" max="95">
+</label>
+<label>
+<input type="checkbox" id="autoPrepare"> Prepare top matches and review-only outreach drafts after scans</label>
+<label>Scan interval in hours<input id="interval" type="number" min="1" max="168">
+</label>
+</details>
+</div>
+</div>
+<button class="primary" id="save">Save settings</button>
+</section>
+<section class="panel" id="discover" hidden>
+<h2>Company & job intelligence</h2>
+<details>
+<summary>Search additional job platforms manually</summary>
+<p class="muted">Opens ordinary public search pages; no scraping, login automation or submission.</p>
+<div class="actions" id="portalLinks">
+</div>
+</details>
+<p class="muted">Live results come from your configured boards, not an invented company database. Salary/level/skill matches are heuristic. Only latest scan matches are shown. Historical applications are retained. Last seen does not guarantee a role is open.</p>
+<div class="actions">
+<button class="primary" id="scan">Scan company boards</button>
+<button id="cancel" hidden>Cancel scan</button>
+<button class="secondary" id="shortlist">Save top 10 matches (50+ score)</button>
+</div>
+<button class="secondary" id="prepareReview">Prepare review queue & drafts</button>
+<p id="queueResult" role="status">
+</p>
+<p id="scanProgress" role="status">
+</p>
+<pre id="scanreport">
+</pre>
+<details>
+<summary>Responding company boards (last scan)</summary>
+<div id="respondingBoards">
+</div>
+</details>
+<div id="companies">
+</div>
+<div class="actions">
+<input id="query" type="search" aria-label="Search job titles, companies and locations" placeholder="Role, company or location">
+<select id="mode" aria-label="Work arrangement">
+<option value="">All arrangements</option>
+<option>Remote</option>
+<option>Hybrid</option>
+<option>On-site</option>
+<option>Unknown</option>
+</select>
+<select id="scoreFilter" aria-label="Minimum match score"><option value="0">All scores</option><option value="50">Score 50+</option><option value="70">Score 70+</option><option value="75">Score 75+</option><option value="85">Score 85+</option></select>
+<button id="rememberSearch">Save filter</button>
+<button id="restoreSearch">Restore filter</button>
+</div>
+<div id="pages" class="actions">
+</div>
+<div id="jobs">
+</div>
+</section>
+<section class="panel" id="applications" hidden>
+<h2>Application approval & tracking</h2>
+<p class="muted">Approve a job to prepare an application, then open the provider's official form. Confirm a real receipt after submission. No universal auto-submit is claimed.</p>
+<button class="secondary" id="checkReadiness">Check application readiness</button>
+<button class="secondary" id="reviewMismatches">Review unsuitable saved jobs</button>
+<div id="mismatchResults">
+</div>
+<div id="readinessResults">
+</div>
+<div class="actions">
+<input id="appQuery" type="search" aria-label="Filter applications" placeholder="Find a role or company">
+<select id="stage" aria-label="Filter by stage">
+<option value="">All stages</option>
+</select>
+</div>
+<div id="apps">
+</div>
+<section id="formAssist" hidden>
+<h3>Official application checklist</h3>
+<div id="formRequirements">
+</div>
+<p class="muted">Enter only facts you are comfortable copying into the official employer form. These answers are not stored or submitted.</p>
+<div class="grid2">
+<label>Full name<input id="answerName">
+</label>
+<label>Given name (optional)<input id="answerFirst">
+</label>
+<label>Family name (optional)<input id="answerLast">
+</label>
+<label>Email<input id="answerEmail" type="email">
+</label>
+<label>Phone<input id="answerPhone">
+</label>
+<label>Portfolio URL<input id="answerPortfolio">
+</label>
+<label>Availability<input id="answerAvailability">
+</label>
+<label>Experience<input id="answerExperience">
+</label>
+<label>Education<input id="answerEducation">
+</label>
+</div>
+<label>Cover note<textarea id="answerCover">
+</textarea>
+</label>
+<button id="prepareAnswers" class="primary">Prepare copyable answers</button>
+<textarea id="preparedAnswers" rows="9" readonly>
+</textarea>
+<button id="copyFormAssist" class="secondary">Copy standard fields for browser assistant</button>
+<p class="muted">Optional free Chrome/Edge extension in browser-assistant/. Only supported employer-hosted ATS forms; review before submitting.</p>
+</section>
+</section>
+<section class="panel" id="contacts" hidden>
+<h2>Professional recruiter directory</h2>
+<p>Only add publicly listed professional contact details, with source evidence. No guessed emails or scraping. Company should match board identifier.</p>
+<button id="suggestContacts" class="secondary">Find hiring contacts from top matches</button>
+<button id="companyResearch" class="secondary">Research matched company career boards</button>
+<div id="companyResearchResults">
+</div>
+<div id="suggestedContacts">
+</div>
+<form id="contactform">
+<div class="grid2">
+<label>Work email<input id="email" type="email" required>
+</label>
+<label>Contact name<input id="contactname">
+</label>
+<label>Company board identifier<input id="company" required>
+</label>
+<label>Public professional source URL<input id="source" type="url" required>
+</label>
+</div>
+<button class="primary">Save contact</button>
+</form>
+<div id="directory">
+</div>
+</section>
+<section class="panel" id="outreach" hidden>
+<h2>Outreach & reply inbox</h2>
+<p id="googleStatus">
+</p>
+<label>
+<input type="checkbox" id="rememberGoogle"> Remember connection securely (Windows vault or configured encrypted server storage)</label>
+<div class="actions">
+<button class="secondary" id="restoreGoogle">Restore remembered Google connection</button>
+<button class="secondary" id="forgetGoogle">Forget saved connection</button>
+</div>
+<div class="actions">
+<button class="primary" id="connect">Connect my Google account</button>
+<button class="secondary" id="selfTest" disabled>Send test email to myself</button>
+<span id="selfTestResult" role="status">
+</span>
+<button class="secondary" id="disconnect">Disconnect Google</button>
+<button class="secondary" id="replies">Check replies</button>
+<button class="secondary" id="followups">Generate due follow-up drafts</button>
+</div>
+<form id="draftform">
+<label>Matched job<select id="jobselect" required>
+</select>
+</label>
+<label>Saved professional contact<select id="contactselect" required>
+</select>
+</label>
+<label>Relevant verified accomplishment<textarea id="draftEvidence">
+</textarea>
+</label>
+<button class="primary">Create outreach draft</button>
+</form>
+<p class="muted">Review each message before sending. Limit: five sends/day and one/contact/week. A reply cancels pending follow-ups. No message is sent by the scheduler.</p>
+<div id="drafts">
+</div>
+</section>
+<section class="panel" id="interviews" hidden>
+<h2>Interview calendar</h2>
+<div class="actions">
+<button class="secondary" id="calendarTest" disabled>Test Calendar connection</button>
+<button class="secondary" id="calendarCleanup" disabled>Cleanup test event</button>
+</div>
+<p id="calendarTestResult" role="status">
+</p>
+<p>Reserve confirmed interview time in your own Google Calendar. This does not invite the recruiter or negotiate a meeting.</p>
+<form id="interviewform">
+<label>Interview title<input id="title" required>
+</label>
+<label>Starts (your computer's timezone)<input id="start" type="datetime-local" required>
+</label>
+<label>Ends<input id="end" type="datetime-local" required>
+</label>
+<button class="primary">Review & add to calendar</button>
+</form>
+<div id="events">
+</div>
+</section>
+<section class="panel" id="advanced" hidden>
+<h2>Career agent studio</h2>
+<h3>Tailored application pack</h3>
+<label>Job<select id="advancedJob">
+</select>
+</label>
+<label>
+<input id="localAI" type="checkbox"> Order supplied evidence with local Ollama</label>
+<button id="makePack" class="primary">Prepare tailored pack</button>
+<button id="findContacts" class="secondary">Find official hiring contacts</button>
+<div id="contactEvidence">
+</div>
+<p id="packMode" role="status"></p>
+<textarea aria-label="Application pack preview" id="packResult" rows="10">
+</textarea>
+<h3>Resume evidence alignment</h3>
+<p class="muted">Upload a resume for this job. Only exact source evidence is displayed; no credentials or accomplishments are invented.</p>
+<label for="evidenceResume">Current resume</label><input id="evidenceResume" type="file" accept=".pdf,.docx,.txt">
+<details><summary>Compare another version</summary>
+<label>Alternative resume<input type="file" id="alternate" accept=".pdf,.docx,.txt"></label>
+<button id="compare">Compare keyword coverage</button><div id="comparison" role="status"></div></details>
+<button id="alignResume" class="secondary">Analyze resume evidence</button>
+<button id="downloadResume" class="secondary">Download tailored DOCX draft</button>
+<p class="muted">Reformats extracted text in its original order and emphasizes job-matching keywords. Review layout, dates and every fact before using; original visual formatting is not preserved.</p>
+<button id="rankEvidence" class="secondary">Rank original evidence with local AI</button>
+<div id="rankEvidenceResult">
+</div>
+<div id="resumeAlignment">
+</div>
+<details>
+<summary>Application by email</summary>
+<h3>Employer-authorized email application</h3>
+<p>Only when an official listing explicitly requests email applications. Verify the source, review the message and attachment, then confirm sending.</p>
+<button id="findEmail" class="secondary">Check official listing</button>
+<div id="emailEvidence">
+</div>
+<form id="applyForm">
+<label>Application email<select id="applyRecipient" required>
+</select>
+</label>
+<label>Subject<input id="applySubject" required maxlength="180">
+</label>
+<label>Message<textarea id="applyBody" required maxlength="6000">
+</textarea>
+</label>
+<label>PDF/DOCX resume<input id="applyResume" type="file" accept=".pdf,.docx" required>
+</label>
+<button class="primary">Review and send application</button>
+</form>
+</details>
+</section>
+<section class="panel" id="analytics" hidden>
+<h2>Strategy analytics & activity</h2>
+<div id="report">
+</div>
+<div id="funnel">
+</div>
+<button id="outcomeMetrics" class="secondary">Load actual outcome metrics</button>
+<div id="outcomeResults">
+</div>
+<div id="audit">
+</div>
+</section>
+<section class="panel" id="practice" hidden>
+<h3>Interview preparation</h3>
+<label>Choose a matched or saved job<select id="coachJob">
+</select>
+</label>
+<button id="makeCoach" class="primary">Prepare interview practice</button>
+<div id="coachResult">
+</div>
+<h3>Private voice rehearsal</h3>
+<p class="muted">Practice aloud with local device speech and recording. No microphone recording or transcript is uploaded. Local voice availability depends on your browser and operating system.</p>
+<label>Practice question<textarea id="voiceQuestion" rows="3">
+</textarea>
+</label>
+<div class="actions">
+<button class="secondary" id="speakQuestion">Read question using local voice</button>
+<button class="secondary" id="recordAnswer">Record my answer</button>
+<button class="secondary" id="stopAnswer" disabled>Stop recording</button>
+<button class="secondary" id="discardAnswer">Discard recording</button>
+</div>
+<p id="voiceStatus" role="status">
+</p>
+<audio id="voicePlayback" controls hidden>
+</audio>
+
+</section>
+<section class="panel" id="sources" hidden>
+<h3>Company discovery</h3>
+<button id="addGitlab">Add GitLab public board</button>
+<button id="loadBoards" class="secondary">Load India/technology starter boards</button>
+<div id="boardSources">
+</div>
+<button id="expandedBoards" class="secondary">Load expanded company seeds</button>
+<button id="ashbyBoards" class="secondary">Add Ashby company seeds</button>
+<p id="expandedCount" class="muted">Seed identifiers must be checked by a scan; no guarantee every board is active.</p>
+</section>
+<section class="panel" id="responses" hidden>
+<h3>Recruiter reply assistant</h3>
+<label>Incoming reply<select id="replyChoice">
+</select>
+</label>
+<button id="previewReply" class="secondary">Read reply preview</button>
+<pre id="replyPreview">
+</pre>
+<button id="analyzeReply" class="secondary">Analyze reply signals</button>
+<p id="replySignals" role="status">
+</p>
+<label>Verified answer / availability<textarea id="replyFacts">
+</textarea>
+</label>
+<button id="draftReply" class="primary">Create reply draft</button>
+</section>
+<section class="panel" id="privacy" hidden>
+<p>Exports include personal notes and contacts. Store them privately. JSON is a snapshot, not a restorable backup. Disconnect Google and forget saved credentials separately in Outreach.</p>
+<div class="actions">
+<button id="export" class="secondary">Export workspace JSON</button>
+<button id="clear" class="secondary">Delete local workspace data</button>
+</div>
+</section>
+<footer>Local prototype only. No public deployment, automatic applications, bulk messages or fabricated eligibility claims.</footer>
+</main>
+<script src="/static/workspace.js" defer>
+</script>
+<script src="/static/advanced.js" defer>
+</script>
+<script src="/static/desk.js" defer>
+</script>
+</body>
+</html>

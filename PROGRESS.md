@@ -1,0 +1,31 @@
+# Development checkpoint
+
+Base 055c328 on main. Inventory includes FastAPI and SQLite, three public ATS adapters, gated Google operations, local evidence/ranking, coaching, optional extension, private deployment and Chromium smoke tests.
+
+Priority order
+1. Record baseline and capture the workspace with a temporary database.
+2. Preserve existing status writes and receipts while adding notes, reminders and history. Harden document parsing and scan recovery.
+3. Replace dense workspace navigation and unbounded card rendering. Expose genuine actions and explain metrics.
+4. Exercise isolated browser journeys, document scope, risks and measurements and submit for review.
+
+## Review checklist
+
+| Milestones | Delivered and verified scope | Remaining scope |
+| --- | --- | --- |
+| 1–3 | Sidebar, 15 grouped sections, two themes, responsive layout, actionable dashboard | Wider keyboard, screen reader and visual regression coverage |
+| 4–5 | Three adapters, GitLab board shortcut, local filter, experience levels, evidence bonus, fee warnings and labelled evaluation | Additional authorized providers, cross-source identity resolution, broad held-out evaluation and semantic ranking |
+| 6 | Existing PDF, DOCX and text extraction, two-file keyword comparison, grounded pack, DOCX download | Persistent version library, native PDF generation and OCR |
+| 7 | Grouped stages, notes, deadlines, receipts, history, duplicate and stale-write guards, assisted forms | Full drag-and-drop, comprehensive stale listing validation |
+| 8 | Source-based contacts, review-only outreach, opt-outs and reply checks retained | Live inbox verification and richer public contact coverage |
+| 9–10 | Job questions, session STAR checks and attempts, local audio, skill-based weekly exercises | Longitudinal coaching, objective answer quality and multiweek planning |
+| 11–13 | Existing worker and approval gates, batch cancellation, activity history, grounded shortcut routing | Durable resumable task graph, proactive configurable alerts, richer language interpretation |
+| 14–15 | Filtered outcomes, rolling JSON, render benchmark and indexed queue selection | Server-side history paging and long-duration load tests |
+| 16–17 | Vault upgrade, login throttle, constrained evidence, snapshot recovery, private Docker verification | Independent assessment and native Windows/macOS confirmation |
+| 18–20 | Local tests, responsive captures, guides and development commits | Live authorized provider QA, exhaustive interaction and accessibility audit, owner review |
+
+Resume from the branch head. Start with ROADMAP.md and rerun TESTING.md against isolated fixtures. This is a review candidate. No production certification, persistent hosting or merge.
+
+## Consolidation checkpoint — 22 December 2026
+The review branch careerpilot-v18-review now adopts the more complete implementation from draft PR #1 at 161d0ecbb6cb1347142a97ee11765dc6dec1d591, with its original test records and screenshots. Previous PR #2 commits remain in history. No changes to main or PR #1. This avoids parallel, conflicting redesigns. The richer workspace includes 15 sections, pipeline history and notes, resume comparison, skill planning, coaching, security and recovery updates.
+
+New changes in the consolidation: restore minimum score and location search in discovery, backwards-compatible saved search filters, a font-independent metric arrow and accessible theme state. Add filter regression assertions and browser coverage. JavaScript syntax, literal HTML control references and nine filter assertions passed in the connector execution environment. Python regression, full Chromium and Docker verification were previously reported for the imported commit only; rerun for the final branch before merging. The connector does not provide an executable private checkout. The remaining work in ROADMAP.md still applies. No live emails, applications or deployment.

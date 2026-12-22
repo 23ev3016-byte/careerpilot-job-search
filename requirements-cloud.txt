@@ -1,2 +1,2 @@
 -r requirements.txt
-cryptography>=44,<49
+cryptography>=51.0.1,<52

@@ -35,3 +35,15 @@ def test_email_application(client):
 def test_stale_listing(client):
     j=seed(client)
     with patch('advanced.fetch_board',return_value=[]):assert client.get('/api/workspace/email-options',params={'job_id':j['id']}).status_code==409
+
+
+def test_local_pack_rejects_invented_claims(client):
+    from unittest.mock import Mock
+    job=seed(client)
+    response=Mock(status_code=200, **{'json.return_value':{'response':'{"order":["Invented degree"]}'}})
+    with patch('requests.Session.post',return_value=response) as request:
+        result=client.post('/api/workspace/pack',json={'job_id':job['id'],'local_ai':True}).json()
+    assert result['mode']=='deterministic fallback'
+    assert 'Invented degree' not in result['text']
+    assert 'Built a Python project' in result['text']
+    assert not request.call_args.kwargs['allow_redirects']

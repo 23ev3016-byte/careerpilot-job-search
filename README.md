@@ -1,4 +1,12 @@
-# CareerPilot AI · v1.0 personal workspace
+# CareerPilot AI · v1.8 review candidate
+
+A private, single-user workspace for discovery, preparation and follow-through. Start **workspace:app** and open **/workspace** or **/**. The original interface remains at **/classic**. Existing installations should take a [verified backup](docs/INSTALL.md) before first start.
+
+[Install](docs/INSTALL.md) · [Daily workflow](docs/USER.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [Scope](PROGRESS.md)
+
+![Dashboard with synthetic test records](docs/screenshots/dashboard-1440.png)
+
+Earlier release notes below describe historical menu labels. Candidate now contains automation settings, Outreach manages Google connections and Agent Studio includes resume comparison. The local application pack model may only order supplied evidence.
 
 Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
 
@@ -9,10 +17,10 @@ Open PowerShell in the cloned repository:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn workspace:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn workspace:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Open **http://127.0.0.1:8000/workspace**. On macOS/Linux use `python3 -m venv .venv` and `.venv/bin/python` in place of the Windows Python path. Keep the local server open for scheduled scans. The legacy dashboard is at /.
+Open **http://127.0.0.1:8000/workspace**. On macOS/Linux use `python3 -m venv .venv` and `.venv/bin/python` in place of the Windows Python path. Keep the local server open for scheduled scans. The legacy dashboard is at /classic.
 
 ## What is implemented
 
@@ -123,9 +131,3 @@ Applications → Review unsuitable saved jobs displays current preference confli
 
 ## v1.7 scheduler reliability
 Today → Check scheduler status displays scheduled scan settings, last scan outcome, board response counts and scheduled Gmail reply-check outcomes. Failed scans retry no more often than every 15 minutes; failed reply polling is bounded to hourly attempts, independently of job scanning. No automated sending/submission occurs. All-board failure does not generate a new shortlist; historical application records remain. Full local regression tests are required for this release.
-
-## v1.8 workspace redesign (review branch)
-Grouped sidebar, compact dashboard, mobile navigation, light/dark themes, expandable secondary controls and filtered/paginated jobs and applications. All original control IDs are preserved. No backend or data migration is required. Full browser verification is still required. Use the review branch and do not merge until verified.
-
-### v1.8 verification notes
-The Windows verification script now checks shell JavaScript. The Chromium smoke test covers the new dashboard, navigation, search/status filters, theme switching and mobile navigation at 768 and 390 pixels. These tests are added but not yet executed against this branch. The previous v1.7 environment reported 67 passing tests. Review branch `careerpilot-v18-review`; do not merge until local or Codex checks pass.

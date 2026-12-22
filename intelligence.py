@@ -46,7 +46,7 @@ def decision_brief():
         if grad.get('status')=='review':warnings.append('Graduation cohort requires review')
         if job.get('experience_minimum') is None:warnings.append('Experience requirement unconfirmed')
         if not job.get('salary'):warnings.append('Compensation unconfirmed')
-        if status and status not in ('Saved','Approved for application') or job['id'] in attempted:
+        if status and status not in ('Saved','Preparing','Ready for review','Approved for application') or job['id'] in attempted:
             action='Track existing application'
         elif score<max(50,p.minimum_match) or grad.get('status')=='review' or w.fit_warnings(job,p.model_dump()):
             action='Review fit before shortlisting'

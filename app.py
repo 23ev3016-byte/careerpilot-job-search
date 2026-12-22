@@ -29,6 +29,13 @@ def parse_resume(data, ext):
         if len(reader.pages)>40: raise ValueError('PDF exceeds 40 pages')
         return '\n'.join(p.extract_text() or '' for p in reader.pages)
     if ext=='.docx':
+        from zipfile import ZipFile
+        with ZipFile(io.BytesIO(data)) as archive:
+            parts=archive.infolist()
+            if len(parts)>1000 or sum(part.file_size for part in parts)>32*1024*1024:
+                raise ValueError('Document exceeds expansion limit')
+            if any(part.filename.lower().endswith('vbaproject.bin') for part in parts):
+                raise ValueError('Macro documents are unsupported')
         d=Document(io.BytesIO(data)); return '\n'.join([p.text for p in d.paragraphs]+[c.text for t in d.tables for r in t.rows for c in r.cells])
     if ext=='.txt': return data.decode('utf-8')
     raise ValueError('Use PDF, DOCX or TXT')
@@ -49,7 +56,12 @@ class Draft(BaseModel):
     kind:str='introduction'
 
 def safe_url(value):
-    u=urlparse(str(value or '')); return str(value) if u.scheme=='https' and u.hostname and not u.username and not u.password else ''
+    if not isinstance(value,str) or re.search(r'[\s\x00-\x1f\\]',value):return ''
+    try:
+        u=urlparse(value)
+        if u.scheme=='https' and u.hostname and u.username is None and u.port in (443,None):return value
+    except ValueError:pass
+    return ''
 def fetch_board(board):
     provider, sep, slug=board.strip().lower().partition(':')
     if not sep or provider not in ('greenhouse','lever','ashby') or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,79}',slug):
@@ -108,7 +120,9 @@ def words(value):return set(re.findall(r'[a-z0-9]+(?:[+#]+)?',norm(value)))
 def phrase(value,text):return bool(re.search(r'(?<![a-z0-9])'+re.escape(value)+r'(?![a-z0-9])',text))
 def title_fit(title,role='',technical_only=False):
     t=norm(title)
-    technical=bool(re.search(TECHNICAL,t))
+    technical=bool(re.search(TECHNICAL,t) or re.search(r'\bswe\b',t))
+    if technical_only and re.search(r'\b(recruiter|business developer|sales representative|product manager)\b',t):
+        return False,0,'Primary role is recruiting, business, sales or product management'
     conflict=bool(re.search(NONTECH,t))
     # A clear engineering title can coexist with a business-domain modifier.
     strong=bool(re.search(r'\b(?:engineer(?:ing)?|developer|scientist|programmer|architect)\b',t))
@@ -150,7 +164,11 @@ def rank(job, skills, role, location,technical_only=False):
     return {**job,'score':score,'matched':matched,'missing':missing,'required_skill_mentions':found,'title_match_reason':reason}
 
 @app.get('/')
-def home():return FileResponse(ROOT/'static'/'index.html')
+def home():
+    page='workspace.html' if getattr(app.state,'workspace_enabled',False) else 'index.html'
+    return FileResponse(ROOT/'static'/page)
+@app.get('/classic')
+def classic():return FileResponse(ROOT/'static'/'index.html')
 @app.get('/api/health')
 def health():return {'status':'ok','version':'0.1.0'}
 @app.post('/api/resume')
