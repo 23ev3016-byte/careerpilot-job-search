@@ -1,6 +1,6 @@
 import pytest
 from app import rank
-from skills import SKILLS, canonical, skills_in
+from skills import SKILLS, canonical, optional_skills, skills_in, spans
 from workspace import target_skill_priority
 
 # Phrases follow patterns seen in public listings during development.
@@ -35,3 +35,26 @@ def test_candidate_spelling_matches_without_false_gaps():
     assert result['matched'] == ['Go', 'PostgreSQL'] and result['missing'] == [] and result['score'] == 100
     assert canonical(' Unlisted Skill ') == 'unlisted skill'
     assert target_skill_priority(result, {'skills': ['golang'], 'target_skills': ['golang']}) == {'matches': ['Go'], 'coverage': 100}
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('Requirements:   Python and SQL   Nice to have   Docker   Kubernetes   Benefits   Redis Labs perks', ['Docker', 'Kubernetes']),
+    ('Preferred Qualifications:\nReact\nMinimum qualifications\nJava', ['React']),
+    ('Python required. Docker is a plus. SQL needed.', ['Docker']),
+    ('Nice to have: Docker   Linux administration   AWS', ['Docker']),
+    ('Python. Preferred qualifications   Python and Redis', ['Redis']),
+    ('Desirable Skills, Knowledge and Experience:   Python   Go, Rust', []),
+    ('Nice to have:  A clearance. \n \n Experience: \n Linux and AWS', []),
+    ('We need Python, SQL and Git.', []),
+])
+def test_optional_wording(text, expected):
+    assert optional_skills('Engineer', text) == expected
+
+
+def test_title_skill_is_never_optional():
+    assert optional_skills('React Developer', 'React is a plus') == []
+
+
+def test_spans_follow_the_source_text():
+    text = 'Go live with Golang, MS Excel'
+    assert [(text[a:b], name) for a, b, name in spans(text)] == [('Golang', 'Go'), ('MS Excel', 'Excel')]

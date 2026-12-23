@@ -69,3 +69,55 @@ def canonical(name):
     """Comparison key for a skill the candidate typed, so 'golang' equals 'Go'."""
     key = name.strip().casefold()
     return CANONICAL.get(key, key).casefold()
+
+
+def spans(text):
+    """Every mention as (start, end, canonical name), in order and without overlaps."""
+    folded, found = text.casefold(), []
+    for name, patterns in PATTERNS.items():
+        if any(hint in folded for hint in HINTS[name]):
+            found += [(*m.span(), name) for p in patterns for m in p.finditer(text)]
+    result = []
+    for item in sorted(found, key=lambda s: (s[0], -s[1])):
+        if not result or item[0] >= result[-1][1]:
+            result.append(item)
+    return result
+
+
+# "Desirable" is left out: some employers use it to head their main requirements.
+OPTIONAL_HEADING = re.compile(r'\b(?:nice[ -]to[ -]haves?|good to have|bonus points|bonus if|preferred (?:qualifications|skills|experience|requirements))\b', re.I)
+OTHER_HEADING = re.compile(
+    r'\b(?:(?:minimum|basic|required|key) (?:qualifications|requirements|skills)|requirements:|responsibilities|must[ -]haves?'
+    r"|what you[’']?(?:ll| will) (?:do|bring|need)|who you are|about (?:us|the (?:role|team|company)|you)\b|(?:our )?benefits|perks|compensation|what we offer"
+    r'|why (?:join|you)|equal opportunity|how we work|interview process|pay (?:range|transparency)|base salary)', re.I)
+OPTIONAL_PHRASE = re.compile(r'\b(?:(?:is|are|would be|as) an? (?:\w+ )?(?:plus|bonus|advantage)|(?:is|are|strongly|highly) preferred|preferred but not required|not required)\b|\bpreferred\s*$', re.I)
+BREAK = re.compile(r'(?<!e\.g)(?<!i\.e)\.\s|[;•\n]|\s{3,}')
+HEADING_END = re.compile(r'[^\S\n]*:?(?:[^\S\n]*\n|\s{3,})')
+SECTION_LIMIT = 1500
+
+
+def _optional_ranges(text):
+    ranges = []
+    for heading in OPTIONAL_HEADING.finditer(text):
+        if not HEADING_END.match(text, heading.end()):
+            # "Nice to have: a clearance" covers one item, not the rest of the list.
+            item = BREAK.search(text, heading.end())
+            ranges.append((heading.start(), item.start() if item else len(text)))
+            continue
+        end = OTHER_HEADING.search(text, heading.end())
+        ranges.append((heading.start(), min(end.start() if end else len(text), heading.end() + SECTION_LIMIT)))
+    start = 0
+    for stop in [m.start() for m in BREAK.finditer(text)] + [len(text)]:
+        if OPTIONAL_PHRASE.search(text, start, stop):
+            ranges.append((start, stop))
+        start = stop
+    return ranges
+
+
+def optional_skills(title, description):
+    """Skills whose every mention is worded as preferred or a plus. A hint, not a verified requirement."""
+    ranges, mentions = _optional_ranges(description), {}
+    for start, _, name in spans(description):
+        mentions.setdefault(name, []).append(any(a <= start < b for a, b in ranges))
+    in_title = set(skills_in(title))
+    return [name for name in SKILLS if name in mentions and name not in in_title and all(mentions[name])]

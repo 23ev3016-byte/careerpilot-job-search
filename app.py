@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from docx import Document
-from skills import SKILLS, skills_in, canonical
+from skills import SKILLS, skills_in, canonical, optional_skills
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title='CareerPilot', version='0.1.0')
@@ -162,7 +162,7 @@ def rank(job, skills, role, location,technical_only=False):
     if not ok:return None
     coverage=len(matched)/len(found) if found else None
     score=round(100*(0.7*(coverage or 0)+0.3*role_score)) if role else (round(100*coverage) if coverage is not None else None)
-    return {**job,'score':score,'matched':matched,'missing':missing,'required_skill_mentions':found,'title_match_reason':reason}
+    return {**job,'score':score,'matched':matched,'missing':missing,'required_skill_mentions':found,'optional_skills':optional_skills(job['title'],job['description']),'title_match_reason':reason}
 
 @app.get('/')
 def home():

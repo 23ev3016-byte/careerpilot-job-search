@@ -191,6 +191,16 @@ def opportunity_order(job):
     priority=base+(15*coverage/100 if score is not None and coverage is not None else 0)
     return (flagged,-priority,-base,job.get('id',''))
 
+def merge_locations(jobs):
+    """Fold one opening repeated per city into its best-ranked listing. Expects ranked input."""
+    kept={}
+    for job in jobs:
+        text=re.sub(r'\W+',' ',(job.get('title','')+'|'+job.get('description','')).casefold())
+        key=(job.get('source'),job.get('company'),hashlib.sha256(text.encode()).hexdigest())
+        first=kept.setdefault(key,job)
+        if first is not job:first.setdefault('other_locations',[]).append({'location':job.get('location',''),'url':job.get('url','')})
+    return list(kept.values())
+
 def enrich(j,p):
     j=dict(j)
     if not title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))[0]:return None
@@ -413,7 +423,8 @@ def run_scan():
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
         eligible.sort(key=opportunity_order)
-        items=eligible[:100]
+        merged=merge_locations(eligible)
+        items=merged[:100]
         with db() as c:
             if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')
             failed_boards={e.get('board') for e in result['errors']}
@@ -421,7 +432,7 @@ def run_scan():
             if responding:put(c,'latest_job_ids',[j['id'] for j in items])
             for j in items if responding else []:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
-            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
+            report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'repeated_listings':len(eligible)-len(merged),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             report['cached_boards']=[b for b,info in result['sources'].items() if info.get('cached')]
             report['status']='failed' if report['boards_succeeded']==0 else 'partial' if result['errors'] else 'complete'
             report['previous_matches_retained']=not responding and bool(setting(c,'latest_job_ids',[]))

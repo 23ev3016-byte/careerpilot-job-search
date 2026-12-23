@@ -83,3 +83,10 @@ Moved skill names to skills.py and fixed a defect that treated everyday words as
 
 ## HTTPS, verified email, backups and public demo — 23 December 2026
 Accounts mode can answer for one configured HTTPS origin, directly or behind a proxy. Email verification over operator-supplied SMTP, encrypted verified backups with restore, request size limits, and a separate public demo (docs/DEMO.md, render.yaml). The demo has not been deployed by this change: Render needs the owner's sign-in. No live email was sent.
+
+## Listing quality and dependency fix — 23 December 2026
+- Upgraded pypdf to 7.x: pip-audit reported CVE-2026-150312 in 6.21.4.
+- Skills that a listing words as preferred or a plus are shown separately. This is display only; the match score is unchanged until there are independent labels to judge a change.
+- One opening repeated for several cities is shown once with its other locations.
+- Resume drafts bold real skill mentions, including aliases, and no longer everyday words such as "go".
+- Competitor prices and complaints refreshed with sources (docs/COMPETITIVE_STRATEGY.md).

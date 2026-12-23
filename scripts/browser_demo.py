@@ -38,6 +38,7 @@ def run():
             expect(page.locator('#jobs')).to_contain_text('Payment language detected')
             if shots: page.screenshot(path=shots + '/demo-discover.png')
             page.set_viewport_size({'width': 390, 'height': 900})
+            expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'false')
             for route in ('dashboard', 'discover', 'applications', 'outreach', 'practice', 'analytics', 'profile'):
                 if not page.locator('#rail').is_visible():
                     page.locator('#menu').click()

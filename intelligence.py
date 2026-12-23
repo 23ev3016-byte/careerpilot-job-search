@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import File,Form,UploadFile
 import workspace as w
 from app import parse_resume,skills_in
+from skills import spans
 from advanced import job_record
 
 @w.app.post('/api/workspace/resume-evidence')
@@ -89,8 +90,7 @@ async def resume_docx(job_id:str=Form(...),resume:UploadFile=File(...)):
     if not lines:w.fail(422,'Resume has no extractable text')
     if len(text)>100000 or len(lines)>3000:w.fail(422,'Extracted resume is too large; shorten the input')
     if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f]',text):w.fail(422,'Resume contains unsupported text characters; export a clean text version')
-    required=sorted(skills_in(job.get('description','')+' '+job.get('title','')),key=len,reverse=True)
-    pattern=re.compile(r'(?<![\w+])(?:'+'|'.join(re.escape(s) for s in required)+r')(?![\w+])',re.I) if required else None
+    required=set(skills_in(job.get('description','')+' '+job.get('title','')))
     doc=Document()
     doc.core_properties.title='Resume draft'
     doc.core_properties.author=''
@@ -107,11 +107,11 @@ async def resume_docx(job_id:str=Form(...),resume:UploadFile=File(...)):
         else:
             paragraph=doc.add_paragraph()
             cursor=0
-            if pattern:
-                for match in pattern.finditer(line):
-                    if match.start()>cursor:paragraph.add_run(line[cursor:match.start()])
-                    paragraph.add_run(match.group()).bold=True
-                    cursor=match.end()
+            for start,end,skill in spans(line):
+                if skill not in required:continue
+                if start>cursor:paragraph.add_run(line[cursor:start])
+                paragraph.add_run(line[start:end]).bold=True
+                cursor=end
             if cursor<len(line):paragraph.add_run(line[cursor:])
     output=io.BytesIO();doc.save(output);output.seek(0)
     return StreamingResponse(output,media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',headers={'Content-Disposition':'attachment; filename="CareerPilot-resume-draft.docx"','Cache-Control':'no-store'})

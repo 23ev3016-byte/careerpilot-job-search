@@ -98,3 +98,10 @@ Input: 2,979 listings fetched once from 12 public employer boards (Greenhouse, L
 
 ## Public access run — 23 December 2026
 224 backend tests (178 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys (main, accounts, demo) on Windows with Python 3.15. tests/test_public.py starts a real TLS server with a generated certificate; SMTP is simulated. The demo server also ran on Python 3.12 with only requirements-cloud.txt and Render's environment variables: a real scan of four public boards took 3.3 seconds and peak memory was 73 MB. Not tested: Render itself, a real SMTP server, a real proxy, Docker.
+
+## Listing quality measurement — 23 December 2026
+In the 2,979 sampled listings, 1,552 (52%) contain a preferred or nice-to-have section, and 201 rows repeat another row with the same company, title and description. The developer read about 45 optional-skill decisions. Most looked right, though some short extracts did not show enough context to be sure. One wrong pattern (a single "Nice to have:" item treated as a whole section) was fixed and has a regression test. No precision figure is claimed.
+
+pip-audit on requirements-cloud.txt found one advisory, in pypdf, before the upgrade.
+
+Finished: 237 backend tests (191 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows with Python 3.15; 107 of the backend tests, the ones closest to these changes, also passed on Python 3.12. The demo journey first failed on a test race when the window narrows; after adding a wait it passed three times in a row.
