@@ -113,3 +113,8 @@ Checked https://careerpilot-ai-demo.onrender.com (`5dec4cb`) in Chromium: health
 ### Swipe review, 23 December 2026
 
 240 backend tests (194 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows. The demo journey covers mouse drag, a short drag that does nothing, arrow key, buttons, undo of both directions, reload and restore. A separate check on an emulated Pixel 5 confirmed that a horizontal touch saves and a vertical touch scrolls. No physical phone or Safari was tested.
+
+
+### Matching benchmark tooling, 23 December 2026
+
+244 backend tests (198 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows. The rankings ran on 611 public listings with local embeddings, and the labelling page was checked in Chromium. No human labels exist yet, so there is no quality result.

@@ -1,0 +1,186 @@
+"""Compare job rankers against human labels.
+
+  python scripts/match_benchmark.py collect --out DIR          fetch public boards (no login, no personal data)
+  python scripts/match_benchmark.py build --out DIR            rank, choose 100 listings, write DIR/label.html
+  python scripts/match_benchmark.py score --out DIR --labels labels.json
+
+`build` compares embeddings only when fastembed is installed. The labelling page hides every score and shuffles
+the listings, so a label cannot follow a ranker. Keep DIR outside the repository: it contains listing text.
+"""
+import argparse, json, math, random, re, sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+PROFILE = {
+    'role': 'Software Engineer, Data Analyst, Embedded Engineer', 'location': 'India',
+    'skills': ['Python', 'SQL', 'Git', 'Linux', 'C++', 'Embedded Systems', 'Pandas', 'Machine Learning'],
+}
+PERSON = 'Final-year engineering student in India, no full-time experience. Wants an internship or first job in software, data or embedded systems.'
+BOARDS = """greenhouse:enterpret greenhouse:cloudsek greenhouse:groww greenhouse:rubrik greenhouse:stripe greenhouse:databricks
+greenhouse:gitlab greenhouse:mongodb greenhouse:druva greenhouse:hackerrank greenhouse:turing lever:fampay
+lever:merklescience lever:meesho lever:cred lever:zeta lever:paytm lever:mindtickle lever:jumpcloud ashby:atlan
+ashby:sarvam""".split()
+SIZE, SEED = 100, 7
+
+
+def load(path):
+    return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def save(path, value):
+    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding='utf-8')
+
+
+def collect(out):
+    from app import fetch_board, location_fit
+
+    def one(board):
+        try:
+            return board, fetch_board(board), ''
+        except Exception as error:
+            return board, [], type(error).__name__
+    jobs = {}
+    with ThreadPoolExecutor(8) as pool:
+        for board, rows, error in pool.map(one, BOARDS):
+            local = [j for j in rows if location_fit(j.get('location', ''), PROFILE['location'])]
+            print(f'{board}: {len(rows)} listings, {len(local)} in India {error}')
+            jobs.update({j['id']: j for j in local})
+    save(out / 'jobs.json', list(jobs.values()))
+    print(len(jobs), 'listings saved')
+
+
+def unique(jobs):
+    """One copy of an opening repeated for several cities."""
+    kept = {}
+    for j in sorted(jobs, key=lambda j: j['id']):
+        kept.setdefault((j['company'], re.sub(r'\W+', ' ', j['title'].casefold())), j)
+    return list(kept.values())
+
+
+def rankings(jobs):
+    """Each value is a list of listing positions, best first. Ties are broken by listing ID."""
+    import semantic, workspace as w
+    from app import rank
+    profile = w.Profile(**PROFILE, name='', evidence='', boards=[], level='any').model_dump()
+    rules = []
+    for j in jobs:
+        found = rank(j, profile['skills'], profile['role'], profile['location'], True)
+        found = found and w.enrich(found, profile)
+        rules.append(w.opportunity_order(found)[:3] if found else (2, 0, 0))
+    order = lambda key: sorted(range(len(jobs)), key=lambda i: (key(i), jobs[i]['id']))
+    out = {'rules': order(lambda i: rules[i])}
+    keyword = semantic.bm25(profile, jobs)
+    out['bm25'] = order(lambda i: -keyword[i])
+    try:
+        meaning = semantic.embeddings(profile, jobs)
+    except ImportError:
+        print('fastembed is not installed: embeddings are left out')
+    else:
+        out['embeddings'] = order(lambda i: -meaning[i])
+        out['hybrid'] = semantic.fuse(out['rules'], out['bm25'], out['embeddings'])
+
+    def senior(j):
+        years = w.experience_minimum(j['description'])
+        return w.level_hint(j['title'], j['description']) == 'experienced' or (years or 0) >= 2
+    late = [senior(j) for j in jobs]
+    for name in list(out):
+        out[name + ' + level filter'] = sorted(out[name], key=lambda i: late[i])
+    return out
+
+
+def build(out):
+    jobs = unique(load(out / 'jobs.json'))
+    ranked = rankings(jobs)
+    chosen, depth = [], 0
+    # Take listings from every ranking in turn. The last fifth is drawn without them: junior listings, then any.
+    while len(chosen) < min(SIZE * 4 // 5, len(jobs)) and depth < len(jobs):
+        for order in ranked.values():
+            if order[depth] not in chosen and len(chosen) < SIZE * 4 // 5:
+                chosen.append(order[depth])
+        depth += 1
+    rng = random.Random(SEED)
+    rest = [i for i in range(len(jobs)) if i not in chosen]
+    rng.shuffle(rest)
+    import workspace as w
+    rest.sort(key=lambda i: w.level_hint(jobs[i]['title'], jobs[i]['description']) not in ('intern', 'entry'))
+    chosen += rest[:SIZE - len(chosen)]
+    rng.shuffle(chosen)
+    save(out / 'set.json', {'profile': PROFILE, 'person': PERSON, 'pool': len(jobs), 'ids': [jobs[i]['id'] for i in chosen],
+                            'rankings': {name: [jobs[i]['id'] for i in order if i in set(chosen)] for name, order in ranked.items()}})
+    cards = [{k: jobs[i].get(k, '') for k in ('id', 'title', 'company', 'location', 'url')} | {'description': jobs[i]['description'][:6000]} for i in chosen]
+    page = (ROOT / 'scripts' / 'label_page.html').read_text(encoding='utf-8')
+    data = json.dumps({'person': PERSON, 'skills': PROFILE['skills'], 'jobs': cards}, ensure_ascii=False).replace('<', '\\u003c')
+    (out / 'label.html').write_text(page.replace('/*DATA*/null', data), encoding='utf-8')
+    print(f'{len(chosen)} of {len(jobs)} listings chosen. Open {out / "label.html"}')
+
+
+def metrics(order, good, k=10):
+    """Precision and nDCG of the first k, and average precision over the whole list."""
+    hits = [i in good for i in order]
+    gain = sum(1 / math.log2(n + 2) for n, hit in enumerate(hits[:k]) if hit)
+    ideal = sum(1 / math.log2(n + 2) for n in range(min(k, len(good))))
+    found, total = 0, 0.0
+    for n, hit in enumerate(hits, 1):
+        if hit:
+            found += 1
+            total += found / n
+    return {'p@10': sum(hits[:k]) / k, 'ndcg@10': gain / ideal if ideal else 0.0, 'ap': total / found if found else 0.0}
+
+
+def score(out, labels, rounds=1000):
+    data, given = load(out / 'set.json'), load(labels)
+    known = {i: v for i, v in given.items() if i in set(data['ids']) and v in ('yes', 'no')}
+    good = {i for i, v in known.items() if v == 'yes'}
+    print(f'{len(known)} labels used, {len(good)} relevant, {len(data["ids"]) - len(known)} unsure or missing')
+    if len(known) < 50 or len(good) < 5:
+        print('Too few labels for a comparison: at least 50 labels with 5 relevant are needed.')
+        return None
+    orders = {n: [i for i in o if i in known] for n, o in data['rankings'].items()}
+    rng, ids = random.Random(SEED), list(known)
+    samples = []
+    for _ in range(rounds):
+        # Resample listings; a repeated listing keeps its place in the ranking.
+        count = {}
+        for i in rng.choices(ids, k=len(ids)):
+            count[i] = count.get(i, 0) + 1
+        samples.append(count)
+
+    def ap(order, count):
+        seen = found = total = 0
+        for i in order:
+            for _ in range(count.get(i, 0)):
+                seen += 1
+                if i in good:
+                    found += 1
+                    total += found / seen
+        return total / found if found else 0.0
+    base = [ap(orders['rules'], c) for c in samples]
+    result = {}
+    print(f'{"ranking":<28}{"P@10":>6}{"nDCG@10":>9}{"AP":>7}   AP change against rules (95% interval)')
+    for name, order in orders.items():
+        m = metrics(order, good)
+        change = sorted(ap(order, c) - b for c, b in zip(samples, base))
+        low, high = change[int(rounds * .025)], change[int(rounds * .975)]
+        result[name] = m | {'low': low, 'high': high}
+        verdict = '' if name == 'rules' else 'better' if low > 0 else 'worse' if high < 0 else 'no clear difference'
+        print(f'{name:<28}{m["p@10"]:>6.2f}{m["ndcg@10"]:>9.2f}{m["ap"]:>7.2f}   {low:+.2f} to {high:+.2f}  {verdict}')
+    print('One profile and one labeller. Listings outside the chosen set were not judged.')
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('step', choices=('collect', 'build', 'score'))
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--labels', type=Path)
+    a = parser.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
+    if a.step == 'score':
+        if not a.labels:
+            parser.error('score needs --labels')
+        score(a.out, a.labels)
+    else:
+        {'collect': collect, 'build': build}[a.step](a.out)
