@@ -9,3 +9,7 @@
 7. Today & alerts shows actions and diagnostics. Expand Eligibility & automation in Candidate to configure scans and optional review preparation. Reply checks require a running server, scheduling and a Google session. Analytics computes rolling activity on request. Daily and weekly reports stay local.
 
 On smaller screens open the menu at top left. Escape closes it. Change themes at top right. The classic tracker at /classic uses separate browser storage.
+
+## Swipe review
+
+In Discover, choose **Swipe review**. Swipe right, press the right arrow or choose Save to add a listing to Applications as Saved. Swipe left, press the left arrow or choose Skip to hide it. Undo reverses the last choice. Skipped listings stay out of Discover, Save top 10 and automatic preparation, and can be restored from **Skipped listings** while they are in the latest scan. Nothing is submitted to an employer.

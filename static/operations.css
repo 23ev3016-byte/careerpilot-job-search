@@ -65,3 +65,13 @@ audio,progress{max-width:100%}
 .setup-progress{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 24px}.setup-progress span{border:1px solid var(--line,#d1d5db);border-radius:8px;padding:8px 12px;font-size:.9rem}#setupResult,#jdResult{overflow-wrap:anywhere}
 
 .demo-banner{background:var(--tint);color:var(--ink);padding:10px 14px;border-radius:8px}
+
+#swipe{max-width:520px;margin:16px auto;overflow:hidden;padding:4px}
+.swipe-card{position:relative;min-height:260px;touch-action:pan-y;user-select:none;cursor:grab;transition:transform .15s}
+.swipe-card.dragging{transition:none;cursor:grabbing}
+.swipe-badge{position:absolute;top:14px;right:14px;background:var(--accent);color:var(--paper);border-radius:8px;padding:4px 12px;font-weight:700}
+.swipe-badge:empty{display:none}
+#swipe .actions{justify-content:center}
+#swipe .actions{flex-wrap:nowrap}
+#swipe .actions button{flex:1 1 0;margin:0;min-height:44px}
+@media(prefers-reduced-motion:reduce){.swipe-card{transition:none}}

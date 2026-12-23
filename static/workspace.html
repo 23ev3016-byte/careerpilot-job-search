@@ -183,6 +183,15 @@
 <button id="rememberSearch">Save filter</button>
 <button id="restoreSearch">Restore filter</button>
 </div>
+<button class="secondary" id="swipeOpen" aria-expanded="false" aria-controls="swipe">Swipe review</button>
+<div id="swipe" tabindex="-1" role="group" aria-label="Swipe review" hidden>
+<p class="muted">Swipe right or press → to save for review. Swipe left or press ← to skip. Saving does not apply to the job.</p>
+<div id="swipeCard"></div>
+<div class="actions"><button id="swipeSkip">← Skip</button><button id="swipeUndo" disabled>Undo</button><button class="primary" id="swipeSave">Save →</button></div>
+<p id="swipeCount"></p>
+<p id="swipeStatus" role="status"></p>
+</div>
+<details id="skippedBox" hidden><summary id="skippedTitle">Skipped listings</summary><div id="skippedList"></div></details>
 <div id="pages" class="actions">
 </div>
 <div id="jobs">
@@ -447,6 +456,8 @@
 <script src="/static/workspace.js" defer>
 </script>
 <script src="/static/advanced.js" defer>
+</script>
+<script src="/static/swipe.js" defer>
 </script>
 <script src="/static/desk.js" defer>
 </script>

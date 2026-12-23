@@ -108,4 +108,8 @@ Finished: 237 backend tests (191 general, 26 accounts and two-process, 20 public
 
 ### Live demo on Render, 23 December 2026
 
-Checked https://careerpilot-ai-demo.onrender.com (`5bb6c77`) in Chromium: health and security headers, demo entry, seven pages at 390 pixels without horizontal overflow, and no page errors. A public scan of four boards fetched 65 listings in about 8 seconds without board errors. A second visitor had a separate session and unchanged results. Admin and export routes returned 403, and the API returned 401 without a session. Wake time after sleep and load from many visitors were not measured.
+Checked https://careerpilot-ai-demo.onrender.com (`5dec4cb`) in Chromium: health and security headers, demo entry, seven pages at 390 pixels without horizontal overflow, and no page errors. A public scan of four boards fetched 65 listings in about 8 seconds without board errors. A second visitor had a separate session and unchanged results. Admin and export routes returned 403, and the API returned 401 without a session. Wake time after sleep and load from many visitors were not measured.
+
+### Swipe review, 23 December 2026
+
+240 backend tests (194 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows. The demo journey covers mouse drag, a short drag that does nothing, arrow key, buttons, undo of both directions, reload and restore. A separate check on an emulated Pixel 5 confirmed that a horizontal touch saves and a vertical touch scrolls. No physical phone or Safari was tested.

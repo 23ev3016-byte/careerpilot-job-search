@@ -45,6 +45,9 @@ JOBS = (
     ('banyan-sample', 'Machine Learning Engineer Trainee', 'Gurugram, India', 'Python, PyTorch and Machine Learning. SQL and Docker helpful.', None),
     ('coral-sample', 'Senior Software Engineer', 'Mumbai, India', 'Requires 6 years of experience with Python, SQL and AWS.', None),
     ('saffron-sample', 'Software Developer', 'Noida, India', 'Python developer. Candidates must pay a registration fee before the interview.', None),
+    ('jasmine-sample', 'Python Developer Intern', 'Remote, India', 'Internship building FastAPI services with Python and Git. Stipend INR 20,000 per month.', None),
+    ('peepal-sample', 'Junior Data Analyst', 'Bengaluru, India', 'Entry level role using SQL, Python and Power BI for reporting.', None),
+    ('indigo-sample', 'Embedded Engineer Trainee', 'Coimbatore, India', 'C++ and Embedded Systems on Linux. Python for test scripts. CAN bus knowledge is a plus.', None),
 )
 
 

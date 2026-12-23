@@ -12,7 +12,7 @@ Run-Step "Install open-source test dependencies" {& $python -m pip install -r re
 Run-Step "Compile Python" {& $python -m py_compile app.py workspace.py advanced.py discovery.py workflow.py vault.py forms.py coach.py intelligence.py private_auth.py library_store.py pipeline_page.py public_catalogue.py tenancy.py accounts.py skills.py mailer.py demo.py scripts/demo_server.py scripts/accounts_backup.py scripts/beta_instance.py scripts/accounts_admin.py}
 Run-Step "Backend regression tests" {& $python -m pytest -q}
 if(Get-Command node -ErrorAction SilentlyContinue){
- foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","static/desk.js","static/account.js","browser-assistant/popup.js")){
+ foreach($file in @("static/app.js","static/workspace.js","static/advanced.js","static/desk.js","static/swipe.js","static/account.js","browser-assistant/popup.js")){
   Run-Step "JavaScript syntax: $file" {node --check $file}
  }
  Run-Step "Browser assistant simulated forms" {node browser-assistant/test.js}

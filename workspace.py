@@ -102,6 +102,11 @@ class Application(BaseModel):
     notes:str|None=Field(default=None,max_length=2000)
     deadline:str|None=Field(default=None,max_length=10)
     expected_updated:str|None=None
+class Skip(BaseModel):
+    job_id:str=Field(max_length=500)
+    skipped:bool=True
+class Unsave(BaseModel):
+    job_id:str=Field(max_length=500)
 class Contact(BaseModel):
     email:str=Field(max_length=254)
     name:str=Field(default='Hiring Team',max_length=120)
@@ -308,7 +313,7 @@ def state():
             'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
         for r in c.execute('SELECT * FROM transitions ORDER BY id'):
             applications[r['job_id']]['history'].append(dict(r))
-        return {'account':tenancy.current().id if tenancy.multi_user() else None,'demo':tenancy.is_demo(),'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'account':tenancy.current().id if tenancy.multi_user() else None,'demo':tenancy.is_demo(),'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'skipped_job_ids':setting(c,'skipped_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     if tenancy.is_demo():
@@ -335,7 +340,8 @@ def review_scan_ready(c):
     return checkpoint.get('status') not in ('running','interrupted','failed','cancelled') and setting(c,'scan',{}).get('status')!='failed'
 
 def latest_jobs(c):
-    ids=setting(c,'latest_job_ids',[])
+    skipped=set(setting(c,'skipped_job_ids',[]))
+    ids=[i for i in setting(c,'latest_job_ids',[]) if i not in skipped]
     if not ids:return []
     marks=','.join('?' for _ in ids)
     return [loads(r['data']) for r in c.execute(
@@ -483,6 +489,30 @@ def application(a:Application):
             deadline=a.deadline if a.deadline is not None else (old and old['deadline'] or '')
             c.execute('INSERT OR REPLACE INTO planning VALUES(?,?,?)',(a.job_id,notes,deadline))
         audit(c,'application.status',a.job_id+' '+a.status)
+    return {'ok':True}
+@app.post('/api/workspace/skip')
+def skip_job(x:Skip):
+    """Hide a listing from discovery and automatic preparation. Applications are not changed."""
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if x.skipped and not c.execute('SELECT id FROM jobs WHERE id=?',(x.job_id,)).fetchone():fail(404,'Unknown job')
+        ids=[i for i in setting(c,'skipped_job_ids',[]) if i!=x.job_id]
+        if x.skipped:ids.append(x.job_id)
+        put(c,'skipped_job_ids',ids[-5000:])
+        audit(c,'job.skipped' if x.skipped else 'job.restored',x.job_id)
+    return {'ok':True}
+@app.post('/api/workspace/unsave')
+def unsave_job(x:Unsave):
+    """Undo a save only while nothing else has been recorded against it."""
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        removed=c.execute("""DELETE FROM applications WHERE job_id=? AND status='Saved' AND receipt=''
+            AND NOT EXISTS(SELECT 1 FROM planning p WHERE p.job_id=applications.job_id AND (p.notes<>'' OR p.deadline<>''))
+            AND (SELECT COUNT(*) FROM transitions t WHERE t.job_id=applications.job_id)<=1
+            AND NOT EXISTS(SELECT 1 FROM outreach o WHERE o.job_id=applications.job_id)
+            AND NOT EXISTS(SELECT 1 FROM email_applications e WHERE e.job_id=applications.job_id)""",(x.job_id,)).rowcount
+        if not removed:fail(409,'This application already has history. Change its stage in Applications.')
+        audit(c,'application.unsaved',x.job_id)
     return {'ok':True}
 @app.post('/api/workspace/contact')
 def contact(x:Contact):

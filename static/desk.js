@@ -201,6 +201,7 @@ function bindLists(jobs,listJobs,listApps,byId){
     if(start)pager.append(action('Previous',()=>{pageIndex--;show()}));
     if(rows.length>start+size)pager.append(action('Next',()=>{pageIndex++;show()}));
     listJobs(rows.slice(start,start+size));
+    showDeck(rows);
   }
   $('query').oninput=$('mode').onchange=$('scoreFilter').onchange=()=>{pageIndex=0;show()};
   $('rememberSearch').onclick=()=>{

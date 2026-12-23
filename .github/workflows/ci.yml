@@ -19,6 +19,7 @@ jobs:
       - run: node --check static/app.js
       - run: node --check static/workspace.js
       - run: node --check static/advanced.js
+      - run: node --check static/swipe.js
   browser:
     runs-on: ubuntu-latest
     steps:
