@@ -10,7 +10,7 @@ A private, single-user workspace for discovery, preparation and follow-through. 
 
 Earlier release notes below describe historical menu labels. Candidate now contains automation settings, Outreach manages Google connections and Agent Studio includes resume comparison. The local application pack model may only order supplied evidence.
 
-Developed for **Manas Mishra** (`23ev3016-byte`). Private repository. An approval-first job search platform, not a universal auto-application bot.
+Developed for **Manas Mishra** (`23ev3016-byte`). An approval-first job search platform, not a universal auto-application bot.
 
 ## Run on Windows
 
