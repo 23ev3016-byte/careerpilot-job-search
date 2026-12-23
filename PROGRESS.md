@@ -80,3 +80,6 @@ This milestone also ran the complete branch for the first time: every test previ
 
 ## Skill detection — 23 December 2026
 Moved skill names to skills.py and fixed a defect that treated everyday words as required skills ("go live", "you excel at"). Go, Excel and React now need the right capitalisation and context. Added aliases (Golang, K8s, Postgres, RESTful APIs and others), applied to both listings and the skills a candidate types. Saved listings keep their old skill lists until the next scan. Measurements are in TESTING.md. Required versus preferred separation, BM25 and embeddings are not started.
+
+## HTTPS, verified email, backups and public demo — 23 December 2026
+Accounts mode can answer for one configured HTTPS origin, directly or behind a proxy. Email verification over operator-supplied SMTP, encrypted verified backups with restore, request size limits, and a separate public demo (docs/DEMO.md, render.yaml). The demo has not been deployed by this change: Render needs the owner's sign-in. No live email was sent.

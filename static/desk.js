@@ -76,7 +76,7 @@ function outcomes(rows){
     rate:submitted.length?Math.round(interviewed.length*100/submitted.length)+'%':'—'};
 }
 function renderDesk(jobs,byId){
-  $('accountLink').hidden=!state.account;$('classicLink').hidden=Boolean(state.account);
+  $('accountLink').hidden=!state.account||state.demo;$('demoBanner').hidden=!state.demo;$('classicLink').hidden=Boolean(state.account);
   syncChoices();
   const apps=state.applications, queue=apps.filter(a=>pending.includes(a.status));
   const scheduled=state.interviews.filter(i=>i.status==='created' && Date.parse(i.start)>=Date.now());

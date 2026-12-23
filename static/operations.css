@@ -63,3 +63,5 @@ audio,progress{max-width:100%}
 @media(max-width:650px){.grid2,#jobs,#goals{grid-template-columns:1fr;gap:0}#metrics{gap:8px}#metrics button{padding:12px;font-size:13px}.panel:not(#dashboard),article,.hero,#assistant{padding:14px}header{gap:4px}#crumb{flex:1}button{min-height:40px}.hero button{margin:0}}
 
 .setup-progress{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 24px}.setup-progress span{border:1px solid var(--line,#d1d5db);border-radius:8px;padding:8px 12px;font-size:.9rem}#setupResult,#jdResult{overflow-wrap:anywhere}
+
+.demo-banner{background:var(--tint);color:var(--ink);padding:10px 14px;border-radius:8px}

@@ -37,3 +37,5 @@
 20. Invited accounts implemented for a loopback beta (docs/ACCOUNTS.md). Before any remote tester: TLS and a trusted-proxy host setting with Secure cookies, verified email, off-machine backups of data and master key, and an independent security review. Before more than one server process: PostgreSQL with row-level security and a durable job queue.
 
 21. Matching next: collect listings labelled by someone other than the developer, then add required versus preferred skills and compare BM25 and a small local embedding model against the current rules. Adopt only what improves the labelled result.
+
+22. HTTPS origin, email verification and backups are implemented (docs/ACCOUNTS.md). Remaining before remote testers with real data: a persistent host, one live SMTP test, a practised restore, scheduled backups, privacy notice and terms, and an independent security review.

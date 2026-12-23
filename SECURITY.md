@@ -13,3 +13,5 @@ A development dependency audit reported three distinct advisories for cryptograp
 ## Invited accounts mode
 
 The statements above describe single-user mode. With CAREERPILOT_ACCOUNTS_DIR set, every page and API except sign-in, registration, recovery, health and static files requires an account session, and each account has its own database and keys. The server still accepts loopback hosts only. Controls and known gaps are listed in docs/ACCOUNTS.md.
+
+Accounts mode answers a non-loopback host only when CAREERPILOT_PUBLIC_ORIGIN names it, over HTTPS. The public demo is a separate process with temporary storage and no credentials; visitors can still upload documents to its parsers, which are size-limited but not sandboxed.

@@ -1,7 +1,7 @@
 """Opt-in invited accounts. Each account owns a separate database and derived keys.
 
-Active only when CAREERPILOT_ACCOUNTS_DIR is set. Still loopback-only: this is the
-account layer for a private beta, not permission to expose the server publicly.
+Active only when CAREERPILOT_ACCOUNTS_DIR is set. Answers loopback only unless
+CAREERPILOT_PUBLIC_ORIGIN names one HTTPS origin.
 """
 import hashlib, hmac, json, os, queue, re, secrets, shutil, sqlite3, threading, time
 from contextlib import contextmanager
@@ -10,6 +10,8 @@ from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
+import demo
+import mailer
 import tenancy
 import workspace as w
 
@@ -24,11 +26,13 @@ MAX_FAILURES = 8
 MAX_FAILURES_GLOBAL = 60
 REQUESTS_PER_MINUTE = 300
 MAX_DB_BYTES = 200 * 1024 * 1024
+MAX_BODY = 8 * 1024 * 1024
+CODE_SECONDS = 1800
 LOG_SECONDS = 90 * 86400
 SCRYPT = (32768, 8, 3)
 HASH_SLOTS = threading.BoundedSemaphore(2)  # each hash needs about 32 MiB
 SIGN_IN = 'Email or password is incorrect'
-PUBLIC = {'/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/recover'}
+PUBLIC = {'/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/recover', '/api/auth/demo'}
 PAGES = {'/', '/workspace', '/account', '/classic'}
 
 
@@ -70,8 +74,11 @@ def startup():
                expires REAL NOT NULL)""",
             'CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY,k TEXT NOT NULL,at REAL NOT NULL)',
             'CREATE TABLE IF NOT EXISTS security_log(id INTEGER PRIMARY KEY,at REAL NOT NULL,user_id TEXT,event TEXT NOT NULL)',
+            'CREATE TABLE IF NOT EXISTS verifications(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,code TEXT NOT NULL,created REAL NOT NULL)',
         ):
             c.execute(statement)
+        if 'verified' not in {r['name'] for r in c.execute('PRAGMA table_info(users)')}:
+            c.execute('ALTER TABLE users ADD COLUMN verified REAL')
         row = c.execute("SELECT v FROM meta WHERE k='key-check'").fetchone()
         if row is None:
             c.execute("INSERT INTO meta VALUES('key-check',?)", (marker,))
@@ -160,7 +167,7 @@ def session_user(token):
         return None
     now, key = time.time(), digest(token)
     with store() as c:
-        row = c.execute("""SELECT u.id,u.email,u.role,u.created,s.seen FROM sessions s JOIN users u ON u.id=s.user_id
+        row = c.execute("""SELECT u.id,u.email,u.role,u.created,u.verified,s.seen FROM sessions s JOIN users u ON u.id=s.user_id
                            WHERE s.token=? AND u.status='active' AND s.created>=? AND s.seen>=?""",
                         (key, now - SESSION_SECONDS, now - IDLE_SECONDS)).fetchone()
     if row and now - row['seen'] > 300:
@@ -169,19 +176,30 @@ def session_user(token):
     return dict(row, session=key) if row else None
 
 
+def cookie_name():
+    # The __Host- prefix makes browsers insist on Secure and block sibling subdomains.
+    return '__Host-' + COOKIE if tenancy.public_origin() else COOKIE
+
+
 def set_cookie(response, token):
     # Lax, not Strict: Google returns to the callback through a cross-site navigation.
-    # Secure is omitted because this mode only accepts plain-HTTP loopback hosts.
-    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite='lax', path='/')
+    response.set_cookie(cookie_name(), token, max_age=SESSION_SECONDS, httponly=True, samesite='lax', path='/',
+                        secure=bool(tenancy.public_origin()))
+    return response
+
+
+def drop_cookie(response):
+    response.delete_cookie(cookie_name(), path='/', httponly=True, samesite='lax', secure=bool(tenancy.public_origin()))
     return response
 
 
 def over_rate(tenant):
+    limit = demo.REQUESTS_PER_MINUTE if tenant.demo else REQUESTS_PER_MINUTE
     now = time.monotonic()
     with tenant.requests_lock:
         while tenant.requests and now - tenant.requests[0] > 60:
             tenant.requests.popleft()
-        if len(tenant.requests) >= REQUESTS_PER_MINUTE:
+        if len(tenant.requests) >= limit:
             return True
         tenant.requests.append(now)
         return False
@@ -189,7 +207,7 @@ def over_rate(tenant):
 
 def over_quota(tenant):
     try:
-        return tenant.db.stat().st_size > MAX_DB_BYTES
+        return tenant.db.stat().st_size > (demo.MAX_DB_BYTES if tenant.demo else MAX_DB_BYTES)
     except OSError:
         return False
 
@@ -204,11 +222,16 @@ async def guard(request, call_next):
     unsafe = request.method not in ('GET', 'HEAD', 'OPTIONS')
     if unsafe:
         origin = request.headers.get('origin')
-        if request.headers.get('x-careerpilot') != 'local' or (origin and origin != str(request.base_url).rstrip('/')):
+        if request.headers.get('x-careerpilot') != 'local' or (origin and origin != (tenancy.public_origin() or str(request.base_url).rstrip('/'))):
             return refuse(403, 'Same-origin request required')
+        if 'transfer-encoding' in request.headers:
+            return refuse(411, 'Content length required')
+        length = request.headers.get('content-length', '0')
+        if not length.isdigit() or int(length) > MAX_BODY:
+            return refuse(413, 'Request is too large')
     if path.startswith('/static/') or path in PUBLIC:
         return await call_next(request)
-    user = await run_in_threadpool(session_user, request.cookies.get(COOKIE))
+    user = await run_in_threadpool(session_user, request.cookies.get(cookie_name()))
     if user is None:
         if request.method == 'GET' and path in PAGES:
             return RedirectResponse('/login', 303, headers={'Cache-Control': 'no-store'})
@@ -220,6 +243,14 @@ async def guard(request, call_next):
     if page_account and page_account != user['id']:
         return refuse(409, 'A different account is now signed in. Reload this page.')
     tenant = tenancy.tenant(user['id'])
+    if user['role'] == 'demo':
+        tenant.demo = True
+        if path.startswith(demo.BLOCKED):
+            return refuse(403, 'Not available in the demo')
+    elif mailer.configured() and not user['verified'] and path != '/account' and not path.startswith(('/api/account', '/api/auth/')):
+        if request.method == 'GET' and path in PAGES:
+            return RedirectResponse('/account', 303, headers={'Cache-Control': 'no-store'})
+        return refuse(403, 'Verify your email address on the Account page first')
     if over_rate(tenant):
         return refuse(429, 'Too many requests. Retry in one minute.', **{'Retry-After': '60'})
     if unsafe and request.method != 'DELETE' and path not in ('/api/workspace/clear', '/api/auth/logout', '/api/account/delete') \
@@ -288,11 +319,41 @@ def admin(request):
 
 
 @w.app.get('/login')
-def login_page(): return page('login.html')
+def login_page(): return page('demo.html' if demo.enabled() else 'login.html')
 
 
 @w.app.get('/account')
 def account_page(): return page('account.html')
+
+
+def real_accounts():
+    if demo.enabled():
+        w.fail(404, 'This public demo has no sign-in')
+
+
+@w.app.post('/api/auth/demo')
+def start_demo():
+    if not demo.enabled():
+        w.fail(404, 'Demo is not enabled')
+    if demo.too_fast():
+        w.fail(503, 'The demo is busy. Try again in a minute.')
+    user_id, now = secrets.token_hex(16), time.time()
+    with store(True) as c:
+        rows = c.execute("""SELECT u.id,MAX(s.seen) AS seen FROM users u LEFT JOIN sessions s ON s.user_id=u.id
+                            WHERE u.role='demo' AND u.status='active' GROUP BY u.id ORDER BY seen""").fetchall()
+        if len(rows) >= demo.MAX_WORKSPACES:
+            if (rows[0]['seen'] or 0) > now - demo.IDLE:
+                w.fail(503, 'All demo workspaces are in use. Try again in a few minutes.')
+            c.execute("UPDATE users SET status='deleting' WHERE id=?", (rows[0]['id'],))
+        # No password or recovery code: a demo workspace is reachable only by its cookie.
+        c.execute("INSERT INTO users(id,email,password,recovery,role,status,created) VALUES(?,?,'','','demo','active',?)",
+                  (user_id, user_id + '@demo.invalid', now))
+        token = create_session(c, user_id)
+    tenant = tenancy.tenant(user_id)
+    tenant.demo = True
+    with tenancy.use(tenant):
+        demo.seed(w)
+    return set_cookie(JSONResponse({'ok': True}, headers={'Cache-Control': 'no-store'}), token)
 
 
 def issue_invite(email, role='user'):
@@ -308,6 +369,7 @@ def issue_invite(email, role='user'):
 
 @w.app.post('/api/auth/register')
 def register(x: Register):
+    real_accounts()
     email = normal_email(x.email)
     key = begin_attempt('register', email)
     code = digest(x.invite.strip().lower())
@@ -324,7 +386,7 @@ def register(x: Register):
         if c.execute('SELECT COUNT(*) FROM users').fetchone()[0] >= MAX_ACCOUNTS:
             w.fail(409, 'This beta has reached its account limit')
         c.execute('DELETE FROM invites WHERE code=?', (code,))
-        c.execute('INSERT INTO users VALUES(?,?,?,?,?,?,?)',
+        c.execute('INSERT INTO users(id,email,password,recovery,role,status,created) VALUES(?,?,?,?,?,?,?)',
                   (user_id, email, password, digest(recovery), invite['role'], 'active', time.time()))
         c.execute('DELETE FROM attempts WHERE k=?', (key,))
         log(c, 'account.created', user_id)
@@ -334,6 +396,7 @@ def register(x: Register):
 
 @w.app.post('/api/auth/login')
 def login(x: Login):
+    real_accounts()
     email = normal_email(x.email)
     key = begin_attempt('login', email)
     with store() as c:
@@ -356,6 +419,7 @@ def login(x: Login):
 
 @w.app.post('/api/auth/recover')
 def recover(x: Recover):
+    real_accounts()
     email = normal_email(x.email)
     key = begin_attempt('recover', email)
     check_new_password(x.password, email)
@@ -379,9 +443,9 @@ def logout(request: Request):
     with store(True) as c:
         c.execute('DELETE FROM sessions WHERE token=?', (user['session'],))
         log(c, 'logout', user['id'])
-    response = JSONResponse({'ok': True})
-    response.delete_cookie(COOKIE, path='/', httponly=True, samesite='lax')
-    return response
+        if user['role'] == 'demo':
+            c.execute("UPDATE users SET status='deleting' WHERE id=?", (user['id'],))
+    return drop_cookie(JSONResponse({'ok': True}))
 
 
 @w.app.get('/api/account')
@@ -393,7 +457,58 @@ def account(request: Request):
         events = [dict(r) for r in c.execute(
             'SELECT at,event FROM security_log WHERE user_id=? ORDER BY id DESC LIMIT 20', (user['id'],))]
     return {'id': user['id'], 'email': user['email'], 'role': user['role'], 'created': user['created'],
-            'email_verified': False, 'sessions': sessions, 'events': events}
+            'email_verified': bool(user['verified']), 'verification_available': mailer.configured(), 'sessions': sessions, 'events': events}
+
+
+def verification_digest(user_id, code):
+    # Keyed, because an eight-digit code could be guessed from a plain hash.
+    return hmac.new(tenancy.derive('email-code'), f'{user_id}:{code}'.encode(), hashlib.sha256).hexdigest()
+
+
+@w.app.post('/api/account/verification')
+def send_verification(request: Request):
+    user = signed_in(request)
+    if not mailer.configured():
+        w.fail(503, 'Email is not configured on this server')
+    if user['verified']:
+        w.fail(409, 'Email is already verified')
+    code, now = f'{secrets.randbelow(10 ** 8):08d}', time.time()
+    with store(True) as c:
+        previous = c.execute('SELECT created FROM verifications WHERE user_id=?', (user['id'],)).fetchone()
+        if previous and now - previous['created'] < 60:
+            w.fail(429, 'Wait one minute before requesting another code')
+    begin_attempt('send-code', user['email'])
+    with store(True) as c:
+        c.execute('INSERT OR REPLACE INTO verifications VALUES(?,?,?)', (user['id'], verification_digest(user['id'], code), now))
+        log(c, 'email.code.requested', user['id'])
+    try:
+        mailer.send(user['email'], 'Your CareerPilot verification code',
+                    f'Your code is {code}. It expires in 30 minutes.\n\nIf you did not create a CareerPilot account, ignore this message.')
+    except Exception:
+        w.fail(502, 'The email could not be sent. Try again in a minute or contact the operator.')
+    return {'ok': True}
+
+
+class Code(BaseModel):
+    code: str = Field(max_length=20)
+
+
+@w.app.post('/api/account/verification/confirm')
+def confirm_verification(x: Code, request: Request):
+    user = signed_in(request)
+    key = begin_attempt('verify', user['email'])
+    supplied = verification_digest(user['id'], re.sub(r'\s', '', x.code))
+    with store(True) as c:
+        row = c.execute('SELECT * FROM verifications WHERE user_id=?', (user['id'],)).fetchone()
+        valid = bool(row) and time.time() - row['created'] < CODE_SECONDS and hmac.compare_digest(row['code'], supplied)
+        if valid:
+            c.execute('UPDATE users SET verified=? WHERE id=?', (time.time(), user['id']))
+            c.execute('DELETE FROM verifications WHERE user_id=?', (user['id'],))
+            c.execute('DELETE FROM attempts WHERE k=?', (key,))
+        log(c, 'email.verified' if valid else 'email.code.failed', user['id'])
+    if not valid:
+        w.fail(403, 'Code is incorrect or expired')
+    return {'ok': True}
 
 
 @w.app.post('/api/account/sessions/revoke-others')
@@ -503,9 +618,7 @@ def delete_account(x: Delete, request: Request):
         c.execute("UPDATE users SET status='deleting' WHERE id=?", (user['id'],))
         c.execute('DELETE FROM sessions WHERE user_id=?', (user['id'],))
     complete = erase(user['id'])
-    response = JSONResponse({'ok': True, 'complete': complete, 'google_revoked': google['revoked']})
-    response.delete_cookie(COOKIE, path='/', httponly=True, samesite='lax')
-    return response
+    return drop_cookie(JSONResponse({'ok': True, 'complete': complete, 'google_revoked': google['revoked']}))
 
 
 @w.app.get('/api/admin/users')
@@ -514,7 +627,7 @@ def list_users(request: Request):
     admin(request)
     with store() as c:
         return {'limit': MAX_ACCOUNTS, 'users': [dict(r) for r in c.execute(
-            """SELECT u.id,u.email,u.role,u.status,u.created,MAX(s.seen) AS seen FROM users u
+            """SELECT u.id,u.email,u.role,u.status,u.created,u.verified IS NOT NULL AS verified,MAX(s.seen) AS seen FROM users u
                LEFT JOIN sessions s ON s.user_id=u.id GROUP BY u.id ORDER BY u.created""")]}
 
 
@@ -583,8 +696,9 @@ def worker_loop(stop, interval=60, threads=2):
         threading.Thread(target=consume, name=f'careerpilot-account-worker-{number}', daemon=True).start()
     while not stop.wait(interval):
         try:
-            with store() as c:
-                rows = c.execute("SELECT id,status FROM users WHERE status IN ('active','deleting')").fetchall()
+            with store(True) as c:
+                c.execute("UPDATE users SET status='deleting' WHERE role='demo' AND created<?", (time.time() - demo.LIFETIME,))
+                rows = c.execute("SELECT id,status FROM users WHERE status='deleting' OR (status='active' AND role<>'demo')").fetchall()
             for row in rows:
                 if row['status'] == 'deleting':
                     erase(row['id'])

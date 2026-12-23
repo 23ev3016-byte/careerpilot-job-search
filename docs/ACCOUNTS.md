@@ -1,4 +1,4 @@
-# Invited accounts (private beta, loopback only)
+# Invited accounts (private beta)
 
 One server, many accounts. Off by default; without `CAREERPILOT_ACCOUNTS_DIR` the application behaves exactly as the single-user version.
 
@@ -15,6 +15,43 @@ $py = ".\.venv\Scripts\python.exe"
 Other commands: `disable`, `enable`, `reset-recovery`, and `import-workspace EMAIL PATH [--library-key FILE]`. Stop the server before importing. The import copies an existing single-user database into an unused account, re-encrypts saved records and leaves the original unchanged. Remembered Google connections are not imported; reconnect.
 
 Data defaults to `~/.careerpilot-accounts` and the key to `~/.careerpilot-keys/master.key`. Back them up separately. Losing the key makes saved resumes, remembered facts and Google connections unreadable. The server refuses to start with a key that does not match the data. On Windows, check folder permissions yourself; the 0600/0700 modes only apply on POSIX systems.
+
+## HTTPS
+
+By default the server answers loopback only. `--origin` names the single public HTTPS address it will accept; every other host name is refused, cookies become Secure, and browsers are told to use HTTPS only.
+
+```powershell
+# Behind an HTTPS proxy on the same machine (recommended). The proxy must pass the original Host header.
+& $py scripts/accounts_admin.py run --origin https://jobs.example.org
+
+# Serving HTTPS directly with your own certificate
+& $py scripts/accounts_admin.py run --host 0.0.0.0 --port 8443 --origin https://jobs.example.org:8443 --cert cert.pem --cert-key key.pem
+```
+
+Register `ORIGIN/api/workspace/google/callback` in the Google project if you use Google.
+
+## Email verification
+
+Off until SMTP is configured. Once it is, every account, including existing ones, must confirm an emailed code before using the workspace.
+
+```powershell
+$env:CAREERPILOT_SMTP_HOST = "smtp.gmail.com"
+$env:CAREERPILOT_SMTP_FROM = "you@gmail.com"
+$env:CAREERPILOT_SMTP_USER = "you@gmail.com"
+$env:CAREERPILOT_SMTP_PASSWORD_FILE = "$HOME\.careerpilot-keys\smtp.txt"
+```
+
+Port 587 with STARTTLS is the default; set `CAREERPILOT_SMTP_PORT=465` for direct TLS. Gmail needs an app password, not your normal password. Codes last 30 minutes and are stored only as a keyed hash.
+
+## Backup and restore
+
+```powershell
+& $py scripts/accounts_admin.py backup "$HOME\OneDrive\CareerPilot-backups" --keep 14
+# Restore: stop the server and move the old data folder away first
+& $py scripts/accounts_admin.py restore "PATH\careerpilot-....cpbackup"
+```
+
+Backup is safe while the server runs. The file is encrypted with the master key, then decrypted and checked before it is kept. Copy `master.key` somewhere else, never next to the backups: a backup cannot be opened without it. Restore refuses to overwrite data, signs everyone out, and brings back accounts that were deleted after the backup was made, so delete those again. Schedule the command with Windows Task Scheduler for daily copies; nothing is scheduled automatically.
 
 ## Design decision: one database per account
 
@@ -45,9 +82,9 @@ Cost: state is held in one process, so run exactly one worker, and cross-account
 
 ## Not covered
 
-- Email ownership is not verified. The operator vouches for each invited address; the account API reports `email_verified: false`.
-- No public hosting, TLS or proxy support. Requests for any host other than loopback are refused, and cookies are not marked Secure.
-- Cookies are shared by all ports on 127.0.0.1. Do not run untrusted local web servers alongside this one.
+- Email ownership is checked only when SMTP is configured. No live message has been sent during development.
+- Everyone behind one HTTPS proxy shares the overall sign-in limit; there is no per-address limit.
+- On loopback, cookies are shared by all ports on 127.0.0.1. Do not run untrusted local web servers alongside this one.
 - An attacker who can reach the login page can lock an email out for 15 minutes, or all sign-ins by exhausting the global limit.
 - Whoever holds both the data directory and the master key can read every account. Application notes, contacts and messages are not encrypted at rest.
 - One Google OAuth client serves all accounts. Google limits unverified clients with Gmail scopes to listed test users.

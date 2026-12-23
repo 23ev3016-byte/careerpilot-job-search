@@ -1,0 +1,15 @@
+# Free public demo only: invented data, temporary storage, no email or Google access.
+services:
+  - type: web
+    name: careerpilot-ai-demo
+    runtime: python
+    plan: free
+    region: singapore
+    branch: careerpilot-v18-review
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: python scripts/demo_server.py
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8

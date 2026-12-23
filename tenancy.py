@@ -8,6 +8,7 @@ from collections import deque
 from collections.abc import MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 CURRENT = contextvars.ContextVar('careerpilot_tenant', default=None)
 
@@ -34,6 +35,7 @@ class Tenant(State):
         self.directory = directory
         self.db = directory / 'workspace.sqlite3'
         self.closed = False
+        self.demo = False
         self.restore_attempted = False
         self.requests = deque()
         self.requests_lock = threading.Lock()
@@ -51,6 +53,22 @@ def accounts_dir():
 
 def multi_user():
     return bool(os.environ.get('CAREERPILOT_ACCOUNTS_DIR'))
+
+
+def public_origin():
+    """The one HTTPS origin this server answers for, or None for loopback only."""
+    value = os.environ.get('CAREERPILOT_PUBLIC_ORIGIN')
+    if not value or not multi_user():
+        return None
+    value = value.strip().rstrip('/').lower()
+    if not re.fullmatch(r'https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?', value):
+        raise RuntimeError('CAREERPILOT_PUBLIC_ORIGIN must look like https://example.org')
+    return value.removesuffix(':443')
+
+
+def public_host():
+    origin = public_origin()
+    return urlsplit(origin).netloc if origin else None
 
 
 def tenant(identifier):
@@ -93,6 +111,10 @@ def use(found):
 def db_path(default):
     found = current()
     return default if found is DEFAULT else found.db
+
+
+def is_demo():
+    return getattr(CURRENT.get(), 'demo', False)
 
 
 def bound(function):

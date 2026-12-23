@@ -25,7 +25,9 @@ function submit(id,handler){
 }
 function click(id,handler){$(id).onclick=async()=>{$(id).disabled=true;notice('');try{await handler()}catch(error){notice(error.message)}finally{$(id).disabled=false}}}
 
-if($('login')){
+if($('demo')){
+  click('demo',async()=>{await call('/api/auth/demo','POST');clearBrowserState();location.replace('/workspace#dashboard')});
+}else if($('login')){
   const show=id=>{
     for(const name of ['loginPanel','registerPanel','recoverPanel','codePanel'])$(name).hidden=name!==id;
     notice('');
@@ -54,6 +56,8 @@ if($('login')){
     accountId=data.id;
     $('email').textContent=data.email;
     $('summary').textContent='Created '+when(data.created)+(data.role==='admin'?' · Administrator':'');
+    $('verifyPanel').hidden=data.email_verified||!data.verification_available;
+    $('verified').hidden=!data.email_verified;
     $('sessions').replaceChildren(...data.sessions.map(s=>el('li',(s.current?'This device':'Another device')+' · last active '+when(s.seen))));
     $('events').replaceChildren(...data.events.map(e=>el('li',e.event+' · '+when(e.at))));
     if(data.role==='admin')await loadUsers();
@@ -75,6 +79,8 @@ if($('login')){
   };
   click('logout',async()=>{await call('/api/auth/logout','POST');clearBrowserState();location.replace('/login')});
   click('revoke',async()=>{const r=await call('/api/account/sessions/revoke-others','POST');await load();notice(r.revoked+' other device(s) signed out.')});
+  click('sendCode',async()=>{await call('/api/account/verification','POST');notice('Code sent to '+$('email').textContent+'. Check spam if it does not arrive.')});
+  submit('verify',async()=>{await call('/api/account/verification/confirm','POST',{code:$('verifyCode').value});$('verify').reset();await load();notice('Email verified. You can now open your workspace.')});
   submit('password',async()=>{
     await call('/api/account/password','POST',{current:$('currentPassword').value,password:$('newPassword').value});
     $('password').reset();await load();notice('Password changed. Other devices were signed out.');

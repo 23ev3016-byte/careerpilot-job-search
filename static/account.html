@@ -13,7 +13,9 @@
 <p><a href="/workspace">← Back to workspace</a></p>
 <h1>Account</h1>
 <div id="notice" role="status" aria-live="polite" hidden></div>
-<section class="panel"><h2 id="email"></h2><p id="summary"></p><button id="logout">Sign out</button></section>
+<section class="panel"><h2 id="email"></h2><p id="summary"></p><p id="verified" hidden>Email verified</p><button id="logout">Sign out</button></section>
+<section class="panel" id="verifyPanel" hidden><h2>Verify your email</h2><p>We need to confirm this address before you can use the workspace. The code expires in 30 minutes.</p><button id="sendCode">Send code</button>
+<form id="verify"><label for="verifyCode">8-digit code</label><input id="verifyCode" inputmode="numeric" autocomplete="one-time-code" required><button>Verify</button></form></section>
 <section class="panel"><h2>Signed-in devices</h2><ul id="sessions"></ul><button id="revoke">Sign out other devices</button></section>
 <section class="panel"><h2>Change password</h2>
 <form id="password">

@@ -1,4 +1,4 @@
-"""Operate the invited-account beta from the command line. Loopback only."""
+"""Operate the invited-account server from the command line."""
 import argparse, base64, os, secrets, sqlite3, subprocess, sys
 from contextlib import closing
 from pathlib import Path
@@ -78,7 +78,11 @@ def main():
     for name in ('disable', 'enable', 'reset-recovery'):
         sub.add_parser(name).add_argument('email')
     p = sub.add_parser('import-workspace', help='stop the server first'); p.add_argument('email'); p.add_argument('source'); p.add_argument('--library-key')
-    p = sub.add_parser('run'); p.add_argument('--port', type=int, default=8003)
+    p = sub.add_parser('backup', help='encrypted copy; safe while the server runs'); p.add_argument('destination'); p.add_argument('--keep', type=int)
+    sub.add_parser('restore', help='into a missing or empty data directory').add_argument('file')
+    p = sub.add_parser('run'); p.add_argument('--port', type=int, default=8003); p.add_argument('--host', default='127.0.0.1')
+    p.add_argument('--origin', help='public HTTPS address, for example https://jobs.example.org')
+    p.add_argument('--cert'); p.add_argument('--cert-key')
     args = cli.parse_args()
     try:
         root, key = environment(args.root, args.key)
@@ -92,10 +96,32 @@ def main():
             if not 1024 <= args.port <= 65535:
                 raise ValueError('Invalid port')
             env = {k: v for k, v in os.environ.items() if k not in ('CAREERPILOT_DB', 'CAREERPILOT_AUTH_FILE', 'CAREERPILOT_VAULT_KEY_FILE', 'CAREERPILOT_LIBRARY_KEY_FILE')}
-            env['CAREERPILOT_GOOGLE_REDIRECT'] = f'http://127.0.0.1:{args.port}/api/workspace/google/callback'
-            print(f'Account beta: http://127.0.0.1:{args.port}/login', flush=True)
-            return subprocess.call([sys.executable, '-m', 'uvicorn', 'workspace:app', '--host', '127.0.0.1', '--port', str(args.port),
+            if bool(args.cert) != bool(args.cert_key):
+                raise ValueError('Provide both --cert and --cert-key')
+            if (args.cert or args.host != '127.0.0.1') and not args.origin:
+                raise ValueError('Provide --origin for HTTPS or a non-loopback address')
+            if args.host != '127.0.0.1' and not args.cert:
+                raise ValueError('A non-loopback address needs --cert. Behind an HTTPS proxy keep the default host')
+            env.pop('CAREERPILOT_PUBLIC_ORIGIN', None)
+            env.pop('CAREERPILOT_DEMO', None)
+            base = f'http://127.0.0.1:{args.port}'
+            if args.origin:
+                os.environ['CAREERPILOT_PUBLIC_ORIGIN'] = args.origin
+                import tenancy
+                base = env['CAREERPILOT_PUBLIC_ORIGIN'] = tenancy.public_origin()
+            env['CAREERPILOT_GOOGLE_REDIRECT'] = base + '/api/workspace/google/callback'
+            tls = ['--ssl-certfile', args.cert, '--ssl-keyfile', args.cert_key] if args.cert else []
+            print(f'Accounts server: {base}/login', flush=True)
+            return subprocess.call([sys.executable, '-m', 'uvicorn', 'workspace:app', '--host', args.host, '--port', str(args.port), *tls,
                                     '--workers', '1', '--no-access-log', '--no-proxy-headers'], cwd=ROOT, env=env)
+        if args.command in ('backup', 'restore'):
+            from scripts import accounts_backup
+            if args.command == 'backup':
+                path, count = accounts_backup.create(args.destination, args.keep)
+                print(f'Backup of {count} account(s) written and verified: {path}')
+            else:
+                print(f'Restored {accounts_backup.restore(args.file)} account(s). Everyone must sign in again.')
+            return 0
         import workspace  # registers routes in the required order
         import accounts
         accounts.startup()

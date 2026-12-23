@@ -240,7 +240,15 @@ auth_failures=deque(maxlen=12)
 @app.middleware('http')
 async def local_guard(request:Request,call_next):
     # This is a desktop-style local service, not a public multi-tenant deployment.
-    if request.url.hostname not in ('127.0.0.1','localhost','testserver'):
+    public=tenancy.public_host()
+    if public:
+        # Host platforms probe the health path with their own host name.
+        if request.url.path!='/api/health':
+            if request.headers.get('host','').lower().removesuffix(':443')!=public:
+                return JSONResponse({'detail':'Unknown host'},421)
+            if request.headers.get('x-forwarded-proto','https').split(',')[0].strip()=='http':
+                return RedirectResponse(tenancy.public_origin()+request.url.path,308)
+    elif request.url.hostname not in ('127.0.0.1','localhost','testserver'):
         return JSONResponse({'detail':'Local workspace only'},403)
     if tenancy.multi_user():
         import accounts
@@ -263,6 +271,7 @@ async def local_guard(request:Request,call_next):
             return JSONResponse({'detail':'Local same-origin request required'},403)
     return secure_headers(request,await call_next(request))
 def secure_headers(request,response):
+    if tenancy.public_host():response.headers['Strict-Transport-Security']='max-age=31536000'
     response.headers['X-Content-Type-Options']='nosniff'
     response.headers['Referrer-Policy']='no-referrer'
     response.headers['X-Frame-Options']='DENY'
@@ -289,9 +298,14 @@ def state():
             'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
         for r in c.execute('SELECT * FROM transitions ORDER BY id'):
             applications[r['job_id']]['history'].append(dict(r))
-        return {'account':tenancy.current().id if tenancy.multi_user() else None,'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'account':tenancy.current().id if tenancy.multi_user() else None,'demo':tenancy.is_demo(),'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
+    if tenancy.is_demo():
+        import demo
+        p.scheduled=False
+        extra=[b for b in p.boards if b not in demo.BOARDS]
+        if extra:fail(422,'The demo can only scan: '+', '.join(demo.BOARDS))
     supplied={s.strip().casefold():s.strip() for s in p.skills if s.strip()}
     chosen=list(dict.fromkeys(s.strip().casefold() for s in p.target_skills if s.strip()))
     if any(s not in supplied for s in chosen):fail(422,'Target skills must be selected from your confirmed candidate skills')

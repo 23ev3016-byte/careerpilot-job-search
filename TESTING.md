@@ -95,3 +95,6 @@ Input: 2,979 listings fetched once from 12 public employer boards (Greenhouse, L
 - Speed: 2.3 ms per listing, previously 17 ms.
 - Effect on ranking is smaller. For a sample software profile in India, 6 of 28 candidate scores changed and the top 20 stayed the same. For a data profile, 8 of 25 changed and 19 of the top 20 stayed. The main benefit is correct skill-gap lists.
 - Complete run after this change: 204 backend tests, JavaScript checks and both Chromium journeys passed on Windows.
+
+## Public access run — 23 December 2026
+224 backend tests (178 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys (main, accounts, demo) on Windows with Python 3.15. tests/test_public.py starts a real TLS server with a generated certificate; SMTP is simulated. The demo server also ran on Python 3.12 with only requirements-cloud.txt and Render's environment variables: a real scan of four public boards took 3.3 seconds and peak memory was 73 MB. Not tested: Render itself, a real SMTP server, a real proxy, Docker.

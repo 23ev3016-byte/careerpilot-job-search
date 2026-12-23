@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="CareerPilot AI: explainable job matching, application tracking and approval-first outreach. Live demo with sample data.">
+<title>CareerPilot AI · Live demo</title>
+<link rel="stylesheet" href="/static/operations.css">
+<link rel="stylesheet" href="/static/account.css">
+</head>
+<body class="wide account-page">
+<main>
+<div class="brand">CareerPilot AI</div>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<section class="panel">
+<h1>A job search you can explain</h1>
+<p>CareerPilot ranks jobs from public employer boards, shows why each one matches, and tracks applications from saved to offer. It never applies or sends a message without approval.</p>
+<button class="primary" id="demo">Open the live demo</button>
+<p>No sign-up. You get a private temporary workspace filled with invented sample records. It is erased after about two hours. Please do not enter personal information.</p>
+</section>
+<section class="panel">
+<h2>Things to try</h2>
+<ul>
+<li>Open <strong>Discover</strong> to see match scores, skill gaps and a scam-language warning.</li>
+<li>Run a scan to fetch current jobs from public employer boards.</li>
+<li>Move an application through the pipeline and check its history.</li>
+<li>Prepare for an interview in <strong>Practice &amp; voice</strong>.</li>
+</ul>
+<h2>How it is built</h2>
+<p>Python, FastAPI and SQLite with a plain JavaScript interface. Each workspace has its own database and encryption keys. Email and calendar features are switched off in this demo.</p>
+<p>Built by Manas Mishra.</p>
+</section>
+</main>
+<script src="/static/account.js" defer></script>
+</body>
+</html>
