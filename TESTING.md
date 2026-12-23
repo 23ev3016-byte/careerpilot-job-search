@@ -105,3 +105,7 @@ In the 2,979 sampled listings, 1,552 (52%) contain a preferred or nice-to-have s
 pip-audit on requirements-cloud.txt found one advisory, in pypdf, before the upgrade.
 
 Finished: 237 backend tests (191 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows with Python 3.15; 107 of the backend tests, the ones closest to these changes, also passed on Python 3.12. The demo journey first failed on a test race when the window narrows; after adding a wait it passed three times in a row.
+
+### Live demo on Render, 23 December 2026
+
+Checked https://careerpilot-ai-demo.onrender.com (`5bb6c77`) in Chromium: health and security headers, demo entry, seven pages at 390 pixels without horizontal overflow, and no page errors. A public scan of four boards fetched 65 listings in about 8 seconds without board errors. A second visitor had a separate session and unchanged results. Admin and export routes returned 403, and the API returned 401 without a session. Wake time after sleep and load from many visitors were not measured.

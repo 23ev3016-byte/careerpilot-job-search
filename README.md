@@ -2,6 +2,8 @@
 
 A private, single-user workspace for discovery, preparation and follow-through. Start **workspace:app** and open **/workspace** or **/**. The original interface remains at **/classic**. Existing installations should take a [verified backup](docs/INSTALL.md) before first start.
 
+**Live demo:** https://careerpilot-ai-demo.onrender.com (sample data; the first visit can take about a minute to wake)
+
 [Install](docs/INSTALL.md) · [Daily workflow](docs/USER.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Invited accounts](docs/ACCOUNTS.md) · [Public demo](docs/DEMO.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [Scope](PROGRESS.md)
 
 ![Dashboard with synthetic test records](docs/screenshots/dashboard-1440.png)
