@@ -8,3 +8,4 @@
 - Fixed everyday words such as "go" and "excel" being counted as required skills, and added common skill aliases.
 - Added HTTPS origin support, email verification, encrypted backup and restore for accounts, and a public demo with sample data (docs/DEMO.md).
 - Upgraded pypdf for a security fix, separated preferred skills, merged repeated listings and corrected resume bolding.
+- Added swipe review in Discover: save or skip listings by swipe, arrow key or button, with undo and restore.
