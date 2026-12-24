@@ -6,6 +6,7 @@ from fastapi import File, Form, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 import tenancy
+import resume_draft
 import workspace as w
 from app import parse_resume
 
@@ -68,7 +69,7 @@ async def save_resume(label:str=Form(...),days:int=Form(30),confirm:bool=Form(Fa
     try:text=parse_resume(data,ext)
     except Exception:w.fail(422,'Could not extract resume text')
     if not text.strip() or len(text)>100000:w.fail(422,'Resume text is empty or exceeds retention limit')
-    return add_record('resume',{'label':label,'text':text},days,confirm)
+    return add_record('resume',{'label':label,'text':text,'layout':resume_draft.build(data,ext,text)},days,confirm)
 
 class PracticeRecord(BaseModel):
     label:str=Field(min_length=1,max_length=100)
@@ -89,11 +90,11 @@ def saved_resume(identifier):
     crypt=cipher()
     try:payload=json.loads(crypt.decrypt(row['payload']))
     except Exception:w.fail(409,'Cannot decrypt version with the configured key')
-    return payload['text']
+    return payload['text'],payload.get('layout')
 
 @w.app.get('/api/workspace/private-library/{identifier}/download')
 def download(identifier:str):
-    return Response(content=saved_resume(identifier),media_type='text/plain',headers={'Content-Disposition':'attachment; filename="careerpilot-resume-version.txt"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+    return Response(content=saved_resume(identifier)[0],media_type='text/plain',headers={'Content-Disposition':'attachment; filename="careerpilot-resume-version.txt"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 @w.app.delete('/api/workspace/private-library/{identifier}')
 def delete(identifier:str):

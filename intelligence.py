@@ -1,13 +1,14 @@
 """Evidence-only resume tailoring and explainable review decisions."""
 from pathlib import Path
 from fastapi import File,Form,UploadFile
+import resume_draft
 import workspace as w
 from app import parse_resume,skills_in
 from skills import spans
 from advanced import job_record
 
 async def resume_text(resume,library_id):
-    """Text of an uploaded resume, or of a version the user chose to save."""
+    """Text and layout blocks of an uploaded resume, or of a version the user chose to save."""
     if library_id:
         from library_store import saved_resume
         return saved_resume(library_id)
@@ -18,7 +19,7 @@ async def resume_text(resume,library_id):
     if not data or len(data)>5*1024*1024:w.fail(422,'Resume exceeds size limit or is empty')
     try:text=parse_resume(data,ext)
     except Exception:w.fail(422,'Could not extract resume text')
-    return text
+    return text,resume_draft.build(data,ext,text)
 
 @w.app.get('/api/workspace/cover-note')
 def cover_note(job_id:str):
@@ -35,7 +36,7 @@ def cover_note(job_id:str):
 @w.app.post('/api/workspace/resume-evidence')
 async def resume_evidence(job_id:str=Form(...),resume:UploadFile|None=File(None),library_id:str=Form('')):
     job,profile=job_record(job_id)
-    text=await resume_text(resume,library_id)
+    text,_=await resume_text(resume,library_id)
     if not text.strip():w.fail(422,'Resume contains no extractable text')
     lines=[s.strip() for s in text.splitlines() if s.strip()][:3000]
     required=skills_in(job.get('description','')+' '+job.get('title',''))
@@ -96,45 +97,18 @@ def outcome_metrics():
 @w.app.post('/api/workspace/resume-docx')
 async def resume_docx(job_id:str=Form(...),resume:UploadFile|None=File(None),library_id:str=Form(''),skills_line:bool=Form(False)):
     """Reformat source resume into an editable draft; never invent candidate facts."""
-    import io,re
-    from docx import Document
-    from docx.shared import Inches,Pt,RGBColor
+    import re
     from fastapi.responses import StreamingResponse
     job,_=job_record(job_id)
-    text=await resume_text(resume,library_id)
-    lines=[line.strip() for line in text.splitlines() if line.strip()]
+    text,blocks=await resume_text(resume,library_id)
+    lines=[line for line in text.splitlines() if line.strip()]
     if not lines:w.fail(422,'Resume has no extractable text')
     if len(text)>100000 or len(lines)>3000:w.fail(422,'Extracted resume is too large; shorten the input')
     if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f]',text):w.fail(422,'Resume contains unsupported text characters; export a clean text version')
     required=set(skills_in(job.get('description','')+' '+job.get('title','')))
-    doc=Document()
-    doc.core_properties.title='Resume draft'
-    doc.core_properties.author=''
-    doc.core_properties.subject='Reformatted original resume with role-specific emphasis'
-    sec=doc.sections[0];sec.top_margin=sec.bottom_margin=Inches(.65);sec.left_margin=sec.right_margin=Inches(.7)
-    normal=doc.styles['Normal'];normal.font.name='Calibri';normal.font.size=Pt(10.5)
-    normal.paragraph_format.space_after=Pt(4)
-    headings={'summary','professional summary','objective','education','skills','technical skills','work experience','experience','professional experience','projects','academic projects','certifications','achievements','publications','awards','internships','languages','activities','research','training'}
     # Repeats skills already written in the resume, under the contact lines. Nothing is added from the listing alone.
     own=[skill for skill in skills_in(text) if skill in required]
-    first=next((n for n,line in enumerate(lines) if n and line.casefold().rstrip(':') in headings),None)
-    for index,line in enumerate(lines):
-        if skills_line and own and index==first:
-            doc.add_paragraph('Skills relevant to this role: '+', '.join(own))
-        if line.casefold().rstrip(':') in headings:
-            paragraph=doc.add_paragraph(line,style='Heading 2')
-        elif index==0 and len(line)<=100 and '@' not in line:
-            paragraph=doc.add_paragraph(line,style='Title')
-        else:
-            paragraph=doc.add_paragraph()
-            cursor=0
-            for start,end,skill in spans(line):
-                if skill not in required:continue
-                if start>cursor:paragraph.add_run(line[cursor:start])
-                paragraph.add_run(line[start:end]).bold=True
-                cursor=end
-            if cursor<len(line):paragraph.add_run(line[cursor:])
-    output=io.BytesIO();doc.save(output);output.seek(0)
+    output=resume_draft.write(blocks or resume_draft.plain(text),required,spans,'Skills relevant to this role: '+', '.join(own) if skills_line and own else '')
     return StreamingResponse(output,media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',headers={'Content-Disposition':'attachment; filename="CareerPilot-resume-draft.docx"','Cache-Control':'no-store'})
 
 @w.app.post('/api/workspace/run-review-cycle')

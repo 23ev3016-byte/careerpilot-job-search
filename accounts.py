@@ -558,6 +558,7 @@ def export(request: Request):
                 if name == 'private_library':
                     try:
                         row['payload'] = json.loads(crypt.decrypt(row['payload']))
+                        row['payload'].pop('layout', None)  # repeats the text
                     except InvalidToken:
                         row['payload'] = None
                 elif name in ('settings', 'jobs'):
