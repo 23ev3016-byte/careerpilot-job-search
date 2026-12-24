@@ -137,19 +137,26 @@ def salary_monthly(text):
     if high<low:return None
     unit=m.group(3).lower()
     return {'min':low if unit=='month' else low//12,'max':high if unit=='month' else high//12,'evidence':m.group(0)}
+YEARS=re.compile(r'(?<![\d.$₹])(\d{1,2})(?:\.\d)?\s*\+?\s*(?:(?:[-–—]|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b',re.I)
+NOT_REQUIRED=re.compile(r'\b(?:preferred|nice to have|bonus|up to|less than|under|past|last|next|previous|every|within|founded|for (?:over|more than|nearly|almost|about))[^\S\n]*(?:the[^\S\n]+)?[:\-]?[^\S\n]*\Z',re.I)
+NOT_EXPERIENCE=re.compile(r"\s*[-,]?\s*(?:old|ago|degree|diploma|program(?:me)?|course|warranty|contract|bond|commitment|plan|anniversary|history|in business|in a row|of (?:age|growth|innovation|operations?|history|existence|funding|runway|service)\b)",re.I)
+EXPERIENCE_BEFORE=re.compile(r'\b(?:experience|exp|at least|minimum|min|more than|typically|requires?)\b[^\n.]*$',re.I)
+EXPERIENCE_AFTER=re.compile(r"['’]?\s*(?:(?:of|in|as|with|across|working|building|leading|managing)\b|[^\n.]{0,60}\b(?:experience|exp|exposure|expertise)\b)",re.I)
 def experience_minimum(description):
     # Extract explicit numeric experience requirements; not verified eligibility.
     values=[]
-    for m in re.finditer(r'\b(\d{1,2})\s*(?:[-–]\s*\d{1,2})?\s*\+?\s*(?:years?|yrs?)\s+(?:(?:of|relevant|professional|work|industry|hands-on|prior)\s+){0,4}experience\b',description,re.I):
-        before=description[max(0,m.start()-35):m.start()].lower()
-        if re.search(r'\b(?:preferred|nice to have|up to)\s*[:\-]?\s*$',before):continue
-        values.append(int(m.group(1)))
+    for m in YEARS.finditer(description):
+        before,after=description[max(0,m.start()-40):m.start()],description[m.end():m.end()+90]
+        if NOT_REQUIRED.search(before) or NOT_EXPERIENCE.match(after):continue
+        if EXPERIENCE_AFTER.match(after) or EXPERIENCE_BEFORE.search(before):values.append(int(m.group(1)))
     return max(values) if values else None
 
 def level_hint(title,description):
     t=title.casefold()
-    if re.search(r'\b(?:senior|sr\.?|staff|principal|lead|manager|director|head|architect|specialist\s+iii|engineer\s+(?:iii|iv|v))\b',t):return 'experienced'
+    if re.search(r'\b(?:senior|sr\.?|staff|principal|lead|manager|director|head|architect)\b',t):return 'experienced'
     if re.search(r'\b(intern|internship|trainee|apprentice)\b',t):return 'intern'
+    # Numbered grades above one, such as "Engineer 2", "SDE-III" or "Data Scientist III".
+    if re.search(r'\b(?:engineer|developer|scientist|analyst|specialist|sde|swe)\s*[-,]?\s*(?:ii|iii|iv|v|[2-9])\b',t):return 'experienced'
     if re.search(r'\b(junior|graduate|entry.level|associate|new grad|fresher)\b',t):return 'entry'
     return 'unknown'
 def deadline_hint(description, today=None):
@@ -194,7 +201,7 @@ def opportunity_order(job):
     coverage=job.get('target_priority',{}).get('coverage')
     # Ranking preference is separate from the heuristic match score.
     priority=base+(15*coverage/100 if score is not None and coverage is not None else 0)
-    return (flagged,-priority,-base,job.get('id',''))
+    return (flagged,bool(job.get('above_level')),-priority,-base,job.get('id',''))
 
 def merge_locations(jobs):
     """Fold one opening repeated per city into its best-ranked listing. Expects ranked input."""
@@ -215,6 +222,9 @@ def enrich(j,p):
     if j.get('employment_type')=='Intern' and j['level_hint']!='experienced':j['level_hint']='intern'
     years=j['experience_minimum']
     if j['level_hint']=='unknown' and years is not None and years>=2:j['level_hint']='experienced'
+    # Without stated experience the reader is assumed to be early in their career: senior roles stay visible, but last.
+    stated=p.get('experience_years')
+    j['above_level']=j['level_hint']=='experienced' and p['level']!='experienced' and (stated is None or stated<2)
     if p['min_monthly_inr'] and (not j['salary'] or j['salary']['min']<p['min_monthly_inr']):return None
     desired=p['level']
     actual=j['level_hint']

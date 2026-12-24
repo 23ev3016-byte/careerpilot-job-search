@@ -16,4 +16,5 @@ assert.deepEqual(Array.from(parseSavedFilter('["a","Remote"]')),['a','Remote','0
 assert.deepEqual(Array.from(parseSavedFilter('["a","Hybrid","75"]')),['a','Hybrid','75']);
 assert.deepEqual(Array.from(parseSavedFilter('["a","invalid",99]')),['a','','0']);
 assert.equal(parseSavedFilter('{bad'),null);
-console.log('9 discovery filter assertions passed');
+assert.deepEqual(names(filterJobRows([{...rows[0],above_level:true},rows[1]],'','',0)),['B','A']);
+console.log('10 discovery filter assertions passed');

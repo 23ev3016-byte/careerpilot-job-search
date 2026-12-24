@@ -2,7 +2,10 @@
 
   python scripts/match_benchmark.py collect --out DIR          fetch public boards (no login, no personal data)
   python scripts/match_benchmark.py build --out DIR            rank, choose 100 listings, write DIR/label.html
-  python scripts/match_benchmark.py score --out DIR --labels labels.json
+  python scripts/match_benchmark.py score --out DIR --labels labels.json [--current]
+
+`--current` adds the rules as they are in this checkout. After rules are changed because of these labels, that row
+shows a development result, not proof for new listings.
 
 `build` compares embeddings only when fastembed is installed. The labelling page hides every score and shuffles
 the listings, so a label cannot follow a ranker. Keep DIR outside the repository: it contains listing text.
@@ -60,18 +63,25 @@ def unique(jobs):
     return list(kept.values())
 
 
-def rankings(jobs):
-    """Each value is a list of listing positions, best first. Ties are broken by listing ID."""
-    import semantic, workspace as w
+def rules_order(jobs, **settings):
+    """Listing positions, best first. Listings the rules reject go last."""
+    import workspace as w
     from app import rank
-    profile = w.Profile(**PROFILE, name='', evidence='', boards=[], level='any').model_dump()
+    profile = w.Profile(**PROFILE, name='', evidence='', boards=[], **{'level': 'any', **settings}).model_dump()
     rules = []
     for j in jobs:
         found = rank(j, profile['skills'], profile['role'], profile['location'], True)
         found = found and w.enrich(found, profile)
-        rules.append(w.opportunity_order(found)[:3] if found else (2, 0, 0))
+        rules.append(w.opportunity_order(found)[:-1] if found else (2,))
+    return sorted(range(len(jobs)), key=lambda i: (rules[i], jobs[i]['id']))
+
+
+def rankings(jobs):
+    """Each value is a list of listing positions, best first. Ties are broken by listing ID."""
+    import semantic, workspace as w
+    profile = w.Profile(**PROFILE, name='', evidence='', boards=[], level='any').model_dump()
     order = lambda key: sorted(range(len(jobs)), key=lambda i: (key(i), jobs[i]['id']))
-    out = {'rules': order(lambda i: rules[i])}
+    out = {'rules': rules_order(jobs)}
     keyword = semantic.bm25(profile, jobs)
     out['bm25'] = order(lambda i: -keyword[i])
     try:
@@ -130,7 +140,7 @@ def metrics(order, good, k=10):
     return {'p@10': sum(hits[:k]) / k, 'ndcg@10': gain / ideal if ideal else 0.0, 'ap': total / found if found else 0.0}
 
 
-def score(out, labels, rounds=1000):
+def score(out, labels, rounds=1000, current=False):
     data, given = load(out / 'set.json'), load(labels)
     known = {i: v for i, v in given.items() if i in set(data['ids']) and v in ('yes', 'no')}
     good = {i for i, v in known.items() if v == 'yes'}
@@ -139,6 +149,10 @@ def score(out, labels, rounds=1000):
         print('Too few labels for a comparison: at least 50 labels with 5 relevant are needed.')
         return None
     orders = {n: [i for i in o if i in known] for n, o in data['rankings'].items()}
+    if current:
+        jobs = [j for j in load(out / 'jobs.json') if j['id'] in known]
+        orders['rules now'] = [jobs[i]['id'] for i in rules_order(jobs)]
+        orders['rules now, fresher settings'] = [jobs[i]['id'] for i in rules_order(jobs, level='early', experience_years=0)]
     rng, ids = random.Random(SEED), list(known)
     samples = []
     for _ in range(rounds):
@@ -176,11 +190,12 @@ if __name__ == '__main__':
     parser.add_argument('step', choices=('collect', 'build', 'score'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--labels', type=Path)
+    parser.add_argument('--current', action='store_true')
     a = parser.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     if a.step == 'score':
         if not a.labels:
             parser.error('score needs --labels')
-        score(a.out, a.labels)
+        score(a.out, a.labels, current=a.current)
     else:
         {'collect': collect, 'build': build}[a.step](a.out)

@@ -85,6 +85,7 @@ def run():
             if shots: page.screenshot(path=shots + '/demo-dashboard.png')
             page.locator('[data-id=discover]').click()
             expect(page.locator('#jobs article')).not_to_have_count(0)
+            page.get_by_role('button', name='Next', exact=True).click()
             expect(page.locator('#jobs')).to_contain_text('Payment language detected')
             if shots: page.screenshot(path=shots + '/demo-discover.png')
             swipe_journey(page)

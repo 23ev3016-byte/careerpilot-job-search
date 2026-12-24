@@ -110,9 +110,14 @@ FAMILIES={
  'embedded':r'\b(?:embedded|firmware|microcontroller|automotive electronics|ecu|robotics|iot|hardware)\b',
  'chip':r'\b(?:semiconductor|vlsi|asic|fpga|analog|mixed signal|digital design|rtl|silicon|ic design|characterization)\b',
  'cloud':r'\b(?:cloud|devops|sre|site reliability|platform engineer|infrastructure engineer|network engineer)\b',
- 'security':r'\b(?:cybersecurity|cyber security|security engineer|security analyst|information security)\b',
+ 'security':r'\b(?:cybersecurity|cyber security|security (?:and automation )?engineer|security analyst|security research(?:er)?|security consultant|application security|information security)\b',
  'test':r'\b(?:qa|quality assurance|test engineer|validation engineer|verification engineer|characterization)\b',
 }
+# Internships are broad: a neighbouring technical field is shown, with a lower title score than the target itself.
+EARLY=r'\b(?:intern|internship|trainee|apprentice|graduate|new grad|fresher)\b'
+NEIGHBOURS={'software':{'data','ai','cloud','security','test'},'data':{'ai','software'},'ai':{'data','software'},
+ 'cloud':{'software','security'},'security':{'software','cloud'},'test':{'software'},
+ 'embedded':{'chip','electrical'},'chip':{'embedded','electrical'},'electrical':{'embedded','chip'}}
 INDIAN_CITIES={'bangalore','bengaluru','mumbai','bombay','pune','hyderabad','chennai','delhi','new delhi','gurgaon','gurugram','noida','greater noida','lucknow','kolkata','ahmedabad','kochi','cochin','thiruvananthapuram','trivandrum','chandigarh','jaipur','indore','mysore','mysuru','navi mumbai'}
 CITY_ALIASES=[{'bangalore','bengaluru'},{'bombay','mumbai'},{'gurgaon','gurugram'},{'mysore','mysuru'},{'kochi','cochin'},{'trivandrum','thiruvananthapuram'},{'delhi','new delhi'}]
 def norm(value):return re.sub(r'\s+',' ',re.sub(r'[-_/]+',' ',str(value or '').casefold())).strip()
@@ -145,6 +150,9 @@ def title_fit(title,role='',technical_only=False):
             continue
         if terms<=title_words or phrase(target,t):return True,1,'Target title terms matched'
         if terms=={'engineer'} and strong:return True,.8,'Engineering title'
+    if re.search(EARLY,t) and not conflict:
+        near={k for x in targets for f,v in FAMILIES.items() if re.search(v,x) for k in NEIGHBOURS[f]}&matched
+        if near:return True,.5,'Internship or graduate role in a related field: '+', '.join(sorted(near))
     return False,0,'Target role title/family not matched'
 def location_fit(location,target):
     if not target.strip():return True

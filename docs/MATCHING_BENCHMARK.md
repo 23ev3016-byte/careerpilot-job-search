@@ -1,8 +1,8 @@
 # Matching benchmark
 
-**Status, 23 December 2026: listings are ready, human labels are not. There is no result yet.**
+**Status, 25 December 2026: first labelled result available. A fresh test set is still needed.**
 
-The app ranks jobs with rules. BM25 keyword search and local embeddings may or may not do better, so they stay out of the app until labels show a benefit.
+The app ranks jobs with rules. BM25 keyword search and local embeddings were compared with them and showed no clear benefit, so they stay out of the app.
 
 ## Method
 
@@ -18,6 +18,32 @@ The app ranks jobs with rules. BM25 keyword search and local embeddings may or m
 .\.venv\Scripts\python.exe scripts/match_benchmark.py build --out ..\CareerPilot-labels
 .\.venv\Scripts\python.exe scripts/match_benchmark.py score --out ..\CareerPilot-labels --labels labels.json
 ```
+
+## Results, 25 December 2026
+
+One student labelled 100 listings. The first pass had 11 yes, 86 no and 3 unsure. Five yes labels were then re-read because their listings asked for 3 to 8 or more years of experience, and the labeller changed all five to no. The assistant tool that analysed the scores pointed those five out after seeing them, so the second pass was not blind. Both versions are reported.
+
+| Ranking | P@10, first labels | AP, first labels | P@10, revised | AP, revised |
+| --- | --- | --- | --- | --- |
+| Rules when the listings were labelled | 0.20 | 0.17 | 0.10 | 0.14 |
+| BM25 | 0.10 | 0.12 | 0.00 | 0.08 |
+| Embeddings | 0.20 | 0.19 | 0.00 | 0.07 |
+| Fusion of the three | 0.00 | 0.11 | 0.00 | 0.07 |
+
+Neither BM25 nor embeddings was clearly better than the rules, so neither is in the app.
+
+### Changes made after reading these results
+
+- Experience such as "3–6 years in backend engineering" is recognised. In the 559 listings outside the labelled set, those with no experience found fell from 313 to 104. 54 of the new detections were read and all were real requirements.
+- Senior roles, and grades such as Engineer 2, are listed last unless the candidate states two or more years of experience.
+- Internships in a neighbouring technical field are shown with a lower title score.
+
+| Ranking (`score --current`) | P@10, first labels | AP, first labels | P@10, revised | AP, revised |
+| --- | --- | --- | --- | --- |
+| Rules now | 0.50 | 0.46 | 0.50 | 0.67 |
+| Rules now, level early and 0 years | 0.60 | 0.61 | 0.50 | 0.85 |
+
+**These are development results.** The rules were changed because of these listings, so the improvement is not proof for new ones. That needs a fresh labelled set. With 6 relevant listings after revision, P@10 cannot exceed 0.60.
 
 ## Limits
 
