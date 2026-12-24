@@ -17,3 +17,4 @@
 - Roles that ask for one more year than stated, and graduate programmes with a general title, are listed lower with a Check eligibility note instead of being hidden.
 - Added Prepare & apply: resume draft, skill comparison, cover note, apply link and record in one window. The user still submits the application.
 - Resume drafts keep headings, bullets, joined lines, right-aligned dates and links from PDF and Word files. If any character would be lost, the plain draft is used.
+- Added a privacy notice, a sign-in limit per network address, checked backup copies to another computer, and private server settings for Google and email verification.

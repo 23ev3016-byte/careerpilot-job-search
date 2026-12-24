@@ -141,6 +141,12 @@ def create(destination, keep=None):
     return final, accounts
 
 
+def check(backup):
+    """Open a backup in a temporary folder and return the number of accounts. Nothing is kept."""
+    with tempfile.TemporaryDirectory(prefix='careerpilot-check-') as tmp:
+        return _unpack(Path(backup).expanduser().resolve(), Path(tmp))
+
+
 def restore(backup):
     """Restore into a missing or empty data directory. Never overwrites existing data."""
     root, backup = tenancy.accounts_dir(), Path(backup).expanduser().resolve()

@@ -5,6 +5,7 @@ CAREERPILOT_PUBLIC_ORIGIN names one HTTPS origin.
 """
 import hashlib, hmac, json, os, queue, re, secrets, shutil, sqlite3, threading, time
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
@@ -24,6 +25,7 @@ INVITE_SECONDS = 7 * 86400
 FAILURE_WINDOW = 900
 MAX_FAILURES = 8
 MAX_FAILURES_GLOBAL = 60
+MAX_ATTEMPTS_ADDRESS = 30  # per FAILURE_WINDOW; a college or office may share one address
 REQUESTS_PER_MINUTE = 300
 MAX_DB_BYTES = 200 * 1024 * 1024
 MAX_BODY = 8 * 1024 * 1024
@@ -32,7 +34,7 @@ LOG_SECONDS = 90 * 86400
 SCRYPT = (32768, 8, 3)
 HASH_SLOTS = threading.BoundedSemaphore(2)  # each hash needs about 32 MiB
 SIGN_IN = 'Email or password is incorrect'
-PUBLIC = {'/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/recover', '/api/auth/demo'}
+PUBLIC = {'/login', '/privacy', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/recover', '/api/auth/demo'}
 PAGES = {'/', '/workspace', '/account', '/classic'}
 
 
@@ -135,9 +137,38 @@ def new_code():
     return '-'.join(raw[i:i + 8] for i in range(0, 32, 8))
 
 
+_address, _by_address, _address_lock = ContextVar('client_address', default=None), {}, threading.Lock()
+
+
+def client_address(request):
+    """The visitor's address. The proxy header is read only when a proxy on this machine sent the request."""
+    peer = request.client.host if request.client else ''
+    if tenancy.public_origin() and peer in ('127.0.0.1', '::1'):
+        # The last entry is the one our own proxy added; earlier ones can be invented by the visitor.
+        return request.headers.get('x-forwarded-for', '').split(',')[-1].strip()[:64] or None
+    return peer or None
+
+
+def address_blocked(now):
+    """Stops one visitor from using up the overall limit and locking everyone out."""
+    address = _address.get()
+    if not address:
+        return False
+    with _address_lock:
+        for key in [k for k, times in _by_address.items() if times[-1] < now - FAILURE_WINDOW]:
+            del _by_address[key]
+        times = [t for t in _by_address.get(address, ()) if t >= now - FAILURE_WINDOW]
+        if len(times) >= MAX_ATTEMPTS_ADDRESS:
+            return True
+        _by_address[address] = times + [now]
+    return False
+
+
 def begin_attempt(kind, email):
     """Record the attempt before checking it, so parallel guesses cannot pass the limit."""
     key, now = digest(kind + ':' + email), time.time()
+    if address_blocked(now):
+        w.fail(429, 'Too many attempts. Try again in 15 minutes.')
     with store(True) as c:
         c.execute('DELETE FROM attempts WHERE at<?', (now - FAILURE_WINDOW,))
         mine = c.execute('SELECT COUNT(*) FROM attempts WHERE k=?', (key,)).fetchone()[0]
@@ -229,6 +260,7 @@ async def guard(request, call_next):
         length = request.headers.get('content-length', '0')
         if not length.isdigit() or int(length) > MAX_BODY:
             return refuse(413, 'Request is too large')
+    _address.set(client_address(request))
     if path.startswith('/static/') or path in PUBLIC:
         return await call_next(request)
     user = await run_in_threadpool(session_user, request.cookies.get(cookie_name()))
@@ -320,6 +352,10 @@ def admin(request):
 
 @w.app.get('/login')
 def login_page(): return page('demo.html' if demo.enabled() else 'login.html')
+
+
+@w.app.get('/privacy')
+def privacy_page(): return page('privacy.html')
 
 
 @w.app.get('/account')

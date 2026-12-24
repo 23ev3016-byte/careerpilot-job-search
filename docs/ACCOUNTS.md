@@ -71,7 +71,7 @@ Cost: state is held in one process, so run exactly one worker, and cross-account
 | --- | --- |
 | Joining | Single-use invitation bound to one email, 7 days, 25-account cap (`CAREERPILOT_MAX_ACCOUNTS`) |
 | Passwords | scrypt N=32768 r=8 p=3 with per-user salt, 12 characters minimum, two hashes at a time |
-| Guessing | 8 failed attempts per email per 15 minutes, 60 attempts per minute overall, same answer for unknown emails |
+| Guessing | 8 failed attempts per email per 15 minutes, 30 per network address per 15 minutes, 60 per minute overall, same answer for unknown emails |
 | Sessions | Random token stored only as a hash, HttpOnly and SameSite=Lax, 14 days, 3 days idle, 10 devices |
 | Recovery | Single-use code shown once; signs out every device. The operator can issue a new code |
 | Requests | Custom header and origin check on every write; pages are bound to the account that loaded them |
@@ -83,9 +83,9 @@ Cost: state is held in one process, so run exactly one worker, and cross-account
 ## Not covered
 
 - Email ownership is checked only when SMTP is configured. No live message has been sent during development.
-- Everyone behind one HTTPS proxy shares the overall sign-in limit; there is no per-address limit.
+- People sharing one network address share its sign-in limit. It is held in memory and restarts with the server.
 - On loopback, cookies are shared by all ports on 127.0.0.1. Do not run untrusted local web servers alongside this one.
-- An attacker who can reach the login page can lock an email out for 15 minutes, or all sign-ins by exhausting the global limit.
+- An attacker who can reach the login page can lock an email out for 15 minutes, or all sign-ins by exhausting the global limit from several network addresses.
 - Whoever holds both the data directory and the master key can read every account. Application notes, contacts and messages are not encrypted at rest.
 - One Google OAuth client serves all accounts. Google limits unverified clients with Gmail scopes to listed test users.
 - No independent security review has been done.

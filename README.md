@@ -68,7 +68,7 @@ The suite includes attempts by one account to read or change another account's d
 
 - LinkedIn, Naukri and Internshala are not covered, because they offer no open listing feed.
 - Applications are not submitted automatically.
-- Match quality has been measured with one student's labels only. The first result was weak and led to rule changes that still need a fresh test set. See the [benchmark](docs/MATCHING_BENCHMARK.md).
+- Match quality has been measured with one student's labels only. On 50 fresh listings labelled after the rules were frozen, the early-career settings showed 23 of the 32 relevant listings and none of the unsuitable ones. The sample is small, and one eligibility rule was added afterwards. See the [benchmark](docs/MATCHING_BENCHMARK.md).
 - The public site is a demo. Real accounts are by invitation only until an independent security review is done.
 
 ## Documents

@@ -1,5 +1,5 @@
 """Operate the invited-account server from the command line."""
-import argparse, base64, os, secrets, sqlite3, subprocess, sys
+import argparse, base64, json, os, re, secrets, sqlite3, subprocess, sys
 from contextlib import closing
 from pathlib import Path
 
@@ -22,6 +22,62 @@ def init(key):
     fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'wb') as stream:
         stream.write(base64.urlsafe_b64encode(secrets.token_bytes(32)))
+
+
+def save_private(path, data):
+    """Replace a settings file in one step, readable only by its owner."""
+    temporary = path.with_name(path.name + '.new')
+    temporary.unlink(missing_ok=True)
+    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as stream:
+        json.dump(data, stream)
+    os.replace(temporary, path)
+
+
+def google_settings(text, redirect=None):
+    """Accept the client file downloaded from Google Cloud."""
+    try:
+        client = json.loads(text.lstrip('\ufeff'))['web']
+        settings = {'client_id': client['client_id'], 'client_secret': client['client_secret']}
+    except (ValueError, KeyError, TypeError):
+        raise ValueError('This is not a Google client file of type "Web application"') from None
+    if not re.fullmatch(r'[\w.-]+\.apps\.googleusercontent\.com', str(settings['client_id'])) or not str(settings['client_secret']).strip():
+        raise ValueError('The Google client file is incomplete')
+    if redirect and redirect not in (client.get('redirect_uris') or []):
+        raise ValueError(f'Add this authorised redirect URI in Google Cloud, then download the file again: {redirect}')
+    return settings
+
+
+def mail_settings(text):
+    """Gmail address and app password. Signs in to check them; sends nothing."""
+    import smtplib, ssl
+    try:
+        given = json.loads(text.lstrip('\ufeff'))
+        user, password = given['user'].strip(), re.sub(r'\s', '', given['password'])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise ValueError('Address or app password is missing') from None
+    if not re.fullmatch(r'[\w.+-]+@[\w.-]+', user) or not password:
+        raise ValueError('Address or app password is missing')
+    try:
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as smtp:
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.login(user, password)
+    except smtplib.SMTPAuthenticationError:
+        raise ValueError('Gmail refused the sign-in. Use a 16-letter app password, not the normal password') from None
+    return {'user': user, 'password': password}
+
+
+def service_settings(folder, env):
+    """Optional services, each from a private file beside the master key. Existing variables win."""
+    if (folder / 'serpapi.txt').is_file():
+        env.setdefault('CAREERPILOT_SERPAPI_KEY_FILE', str(folder / 'serpapi.txt'))
+    if (folder / 'google.json').is_file():
+        saved = json.loads((folder / 'google.json').read_text(encoding='utf-8'))
+        env.setdefault('GOOGLE_CLIENT_ID', saved['client_id'])
+        env.setdefault('GOOGLE_CLIENT_SECRET', saved['client_secret'])
+    if (folder / 'mail.json').is_file() and not env.get('CAREERPILOT_SMTP_HOST'):
+        saved = json.loads((folder / 'mail.json').read_text(encoding='utf-8'))
+        env.update(CAREERPILOT_SMTP_HOST='smtp.gmail.com', CAREERPILOT_SMTP_FROM=saved['user'],
+                   CAREERPILOT_SMTP_USER=saved['user'], CAREERPILOT_SMTP_PASSWORD=saved['password'])
 
 
 def find_user(accounts, email):
@@ -80,6 +136,9 @@ def main():
     p = sub.add_parser('import-workspace', help='stop the server first'); p.add_argument('email'); p.add_argument('source'); p.add_argument('--library-key')
     p = sub.add_parser('backup', help='encrypted copy; safe while the server runs'); p.add_argument('destination'); p.add_argument('--keep', type=int)
     sub.add_parser('restore', help='into a missing or empty data directory').add_argument('file')
+    sub.add_parser('check-backup', help='decrypt and check a backup without restoring it').add_argument('file')
+    p = sub.add_parser('set-google', help='read the Google client file from standard input'); p.add_argument('--origin')
+    sub.add_parser('set-mail', help='read {"user", "password"} from standard input')
     p = sub.add_parser('run'); p.add_argument('--port', type=int, default=8003); p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--origin', help='public HTTPS address, for example https://jobs.example.org')
     p.add_argument('--cert'); p.add_argument('--cert-key')
@@ -102,8 +161,7 @@ def main():
                 raise ValueError('Provide --origin for HTTPS or a non-loopback address')
             if args.host != '127.0.0.1' and not args.cert:
                 raise ValueError('A non-loopback address needs --cert. Behind an HTTPS proxy keep the default host')
-            if (key.parent / 'serpapi.txt').is_file():  # optional Google Jobs search
-                env.setdefault('CAREERPILOT_SERPAPI_KEY_FILE', str(key.parent / 'serpapi.txt'))
+            service_settings(key.parent, env)
             env.pop('CAREERPILOT_PUBLIC_ORIGIN', None)
             env.pop('CAREERPILOT_DEMO', None)
             base = f'http://127.0.0.1:{args.port}'
@@ -116,11 +174,20 @@ def main():
             print(f'Accounts server: {base}/login', flush=True)
             return subprocess.call([sys.executable, '-m', 'uvicorn', 'workspace:app', '--host', args.host, '--port', str(args.port), *tls,
                                     '--workers', '1', '--no-access-log', '--no-proxy-headers'], cwd=ROOT, env=env)
-        if args.command in ('backup', 'restore'):
+        if args.command in ('set-google', 'set-mail'):
+            name = args.command[4:]
+            redirect = args.origin.rstrip('/') + '/api/workspace/google/callback' if name == 'google' and args.origin else None
+            text = sys.stdin.read()
+            save_private(key.parent / f'{name}.json', google_settings(text, redirect) if name == 'google' else mail_settings(text))
+            print('Saved. Restart the server to use it.')
+            return 0
+        if args.command in ('backup', 'restore', 'check-backup'):
             from scripts import accounts_backup
             if args.command == 'backup':
                 path, count = accounts_backup.create(args.destination, args.keep)
                 print(f'Backup of {count} account(s) written and verified: {path}')
+            elif args.command == 'check-backup':
+                print(f'Backup is complete and readable: {accounts_backup.check(args.file)} account(s).')
             else:
                 print(f'Restored {accounts_backup.restore(args.file)} account(s). Everyone must sign in again.')
             return 0
