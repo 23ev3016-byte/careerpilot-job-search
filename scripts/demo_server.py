@@ -22,7 +22,7 @@ def main():
     sys.path.insert(0, str(ROOT))
     import uvicorn
     print('Public demo:', origin or f'http://127.0.0.1:{port}', flush=True)
-    uvicorn.run('workspace:app', host='0.0.0.0' if origin else '127.0.0.1', port=port, access_log=False, proxy_headers=False, limit_concurrency=80)
+    uvicorn.run('workspace:app', host=os.environ.get('BIND_HOST') or ('0.0.0.0' if origin else '127.0.0.1'), port=port, access_log=False, proxy_headers=False, limit_concurrency=80)
 
 
 if __name__ == '__main__':
