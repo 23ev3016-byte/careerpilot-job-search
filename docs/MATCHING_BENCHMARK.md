@@ -47,7 +47,11 @@ Neither BM25 nor embeddings was clearly better than the rules, so neither is in 
 
 ## Fresh test set: not labelled yet
 
-On 25 December 2026, 125 public boards were found with openings in India. The 91 with at least five, or with an early-career one, are now in the app. They listed 1,947 openings in India, but only about 13 were technical and open to someone without experience. A 50-listing test set from them would hold too few relevant listings for a reliable number, so labelling waits for a source with more early-career openings. The `final` step of the script builds that set with the rules fixed beforehand.
+On 25 December 2026, 125 public boards were found with openings in India. The 91 with at least five, or with an early-career one, are now in the app. They listed 1,947 openings in India, but only about 13 were technical and open to someone without experience.
+
+Google Jobs was added for this reason. One real scan with fresher settings and three target roles returned 40 listings, of which 36 passed the filters.
+
+The rules were then fixed at commit `403133a`, before the test listings were collected. The set takes 50 listings from 1,310: the boards above plus 12 Google Jobs searches. Listings seen earlier were left out. It compares the rules before the first labels with the fixed rules, each with neutral and fresher settings. Scores are hidden on the labelling page. No result exists until the listings are labelled.
 
 ## Limits
 

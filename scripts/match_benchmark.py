@@ -10,7 +10,7 @@ shows a development result, not proof for new listings.
   python scripts/match_benchmark.py rank --out DIR --to FILE     save this checkout's order for DIR/jobs.json
   python scripts/match_benchmark.py final --out DIR --before FILE [--previous OLD]
 
-`final` makes a fresh test set after the rules are fixed: `collect --india` first, then `rank` in the older checkout,
+`final` makes a fresh test set after the rules are fixed: `collect --india` and `google` first, then `rank` in the older checkout,
 then `final` here. Listings seen in OLD/jobs.json are left out.
 
 `build` compares embeddings only when fastembed is installed. The labelling page hides every score and shuffles
@@ -59,6 +59,31 @@ def collect(out, boards=BOARDS):
             jobs.update({j['id']: j for j in local})
     save(out / 'jobs.json', list(jobs.values()))
     print(len(jobs), 'listings saved')
+
+
+GOOGLE = [f'{role} {word}'.strip() for role in ('software engineer', 'data analyst', 'embedded engineer') for word in ('intern', 'fresher', '')]
+GOOGLE += ['python developer fresher', 'machine learning intern', 'graduate engineer trainee software']
+
+
+def add_google(out):
+    """Add Google Jobs results to DIR/jobs.json. Uses one search of the monthly allowance per phrase; prints counts only."""
+    import google_jobs
+    secret = google_jobs.key()
+    if not secret or google_jobs.searches_left(secret) < len(GOOGLE) + google_jobs.KEEP_LEFT:
+        raise SystemExit('No key, or too few searches left')
+
+    def one(phrase):
+        try:
+            return phrase, google_jobs.ask(secret, phrase, True)
+        except google_jobs.Unavailable as error:
+            print(phrase, error)
+            return phrase, []
+    jobs = {j['id']: j for j in load(out / 'jobs.json')}
+    with ThreadPoolExecutor(3) as pool:
+        for phrase, rows in pool.map(one, GOOGLE):
+            print(f'{phrase}: {len(rows)} listings')
+            jobs.update({j['id']: j for j in rows})
+    save(out / 'jobs.json', list(jobs.values()))
 
 
 def unique(jobs):
@@ -247,7 +272,7 @@ def score(out, labels, rounds=1000, current=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=('collect', 'build', 'rank', 'final', 'score'))
+    parser.add_argument('step', choices=('collect', 'build', 'google', 'rank', 'final', 'score'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--labels', type=Path)
     parser.add_argument('--current', action='store_true')
@@ -263,6 +288,8 @@ if __name__ == '__main__':
         score(a.out, a.labels, current=a.current)
     elif a.step == 'rank':
         save(a.to, shown_orders(load(a.out / 'jobs.json')))
+    elif a.step == 'google':
+        add_google(a.out)
     elif a.step == 'final':
         final(a.out, a.before, a.previous)
     elif a.step == 'collect' and a.india:
