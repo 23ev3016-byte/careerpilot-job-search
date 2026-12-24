@@ -6,15 +6,36 @@ from app import parse_resume,skills_in
 from skills import spans
 from advanced import job_record
 
-@w.app.post('/api/workspace/resume-evidence')
-async def resume_evidence(job_id:str=Form(...),resume:UploadFile=File(...)):
-    job,profile=job_record(job_id)
+async def resume_text(resume,library_id):
+    """Text of an uploaded resume, or of a version the user chose to save."""
+    if library_id:
+        from library_store import saved_resume
+        return saved_resume(library_id)
+    if resume is None:w.fail(422,'Choose a resume')
     ext=Path(resume.filename or '').suffix.lower()
     if ext not in ('.pdf','.docx','.txt'):w.fail(422,'PDF, DOCX or TXT required')
     data=await resume.read(5*1024*1024+1)
     if not data or len(data)>5*1024*1024:w.fail(422,'Resume exceeds size limit or is empty')
     try:text=parse_resume(data,ext)
     except Exception:w.fail(422,'Could not extract resume text')
+    return text
+
+@w.app.get('/api/workspace/cover-note')
+def cover_note(job_id:str):
+    """A short editable note built only from saved profile facts."""
+    job,p=job_record(job_id)
+    name=p.get('name','').strip()
+    skills=[s for s in job.get('matched',[]) if s.casefold() in {str(x).casefold() for x in skills_in(' '.join(p.get('skills',[])))}|{str(x).casefold() for x in p.get('skills',[])}][:6]
+    evidence=' '.join(line.strip() for line in p.get('evidence','').splitlines() if line.strip())
+    if len(evidence)>600:evidence=evidence[:600].rsplit(' ',1)[0]+' …'
+    parts=['Dear Hiring Team,',f"I am applying for the {job['title']} role at {job['company']}."+(f" My skills that match the listing: {', '.join(skills)}." if skills else ''),
+        evidence,'My resume is attached. Thank you for your time.','Regards,\n'+(name or '[your name]')]
+    return {'text':'\n\n'.join(x for x in parts if x)}
+
+@w.app.post('/api/workspace/resume-evidence')
+async def resume_evidence(job_id:str=Form(...),resume:UploadFile|None=File(None),library_id:str=Form('')):
+    job,profile=job_record(job_id)
+    text=await resume_text(resume,library_id)
     if not text.strip():w.fail(422,'Resume contains no extractable text')
     lines=[s.strip() for s in text.splitlines() if s.strip()][:3000]
     required=skills_in(job.get('description','')+' '+job.get('title',''))
@@ -73,19 +94,14 @@ def outcome_metrics():
     return {'application_status_counts':status,'email_applications':{'accepted_by_gmail':sent,'detected_replies':replies,'reply_rate':rate(replies,sent),'uncertain':uncertain},'outreach':{'accepted_by_gmail':outreach,'detected_replies':outreach_replies,'reply_rate':rate(outreach_replies,outreach)},'note':'Counts reflect this workspace only. Gmail acceptance is not employer acknowledgment; replies may be automated. Statuses are current recorded states, not cumulative conversion rates. No invented outcomes.'}
 
 @w.app.post('/api/workspace/resume-docx')
-async def resume_docx(job_id:str=Form(...),resume:UploadFile=File(...)):
+async def resume_docx(job_id:str=Form(...),resume:UploadFile|None=File(None),library_id:str=Form(''),skills_line:bool=Form(False)):
     """Reformat source resume into an editable draft; never invent candidate facts."""
     import io,re
     from docx import Document
     from docx.shared import Inches,Pt,RGBColor
     from fastapi.responses import StreamingResponse
     job,_=job_record(job_id)
-    ext=Path(resume.filename or '').suffix.lower()
-    if ext not in ('.pdf','.docx','.txt'):w.fail(422,'PDF, DOCX or TXT required')
-    data=await resume.read(5*1024*1024+1)
-    if not data or len(data)>5*1024*1024:w.fail(422,'Resume exceeds size limit or is empty')
-    try:text=parse_resume(data,ext)
-    except Exception:w.fail(422,'Could not extract resume text')
+    text=await resume_text(resume,library_id)
     lines=[line.strip() for line in text.splitlines() if line.strip()]
     if not lines:w.fail(422,'Resume has no extractable text')
     if len(text)>100000 or len(lines)>3000:w.fail(422,'Extracted resume is too large; shorten the input')
@@ -99,7 +115,12 @@ async def resume_docx(job_id:str=Form(...),resume:UploadFile=File(...)):
     normal=doc.styles['Normal'];normal.font.name='Calibri';normal.font.size=Pt(10.5)
     normal.paragraph_format.space_after=Pt(4)
     headings={'summary','professional summary','objective','education','skills','technical skills','work experience','experience','professional experience','projects','academic projects','certifications','achievements','publications','awards','internships','languages','activities','research','training'}
+    # Repeats skills already written in the resume, under the contact lines. Nothing is added from the listing alone.
+    own=[skill for skill in skills_in(text) if skill in required]
+    first=next((n for n,line in enumerate(lines) if n and line.casefold().rstrip(':') in headings),None)
     for index,line in enumerate(lines):
+        if skills_line and own and index==first:
+            doc.add_paragraph('Skills relevant to this role: '+', '.join(own))
         if line.casefold().rstrip(':') in headings:
             paragraph=doc.add_paragraph(line,style='Heading 2')
         elif index==0 and len(line)<=100 and '@' not in line:

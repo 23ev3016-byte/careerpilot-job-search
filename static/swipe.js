@@ -12,6 +12,7 @@ function deckCard(j){
   const badge=el('span');badge.className='swipe-badge';badge.setAttribute('aria-hidden','true');
   d.append(badge);
   for(const reason of j.review_flags||[])d.append(el('strong',reason));
+  for(const reason of j.eligibility_checks||[])d.append(el('p','Check eligibility: '+reason));
   if(j.link_kind==='other')d.append(el('p',UNKNOWN_SITE));
   const deadline=j.deadline_hint?.date;
   d.append(el('h3',j.title),el('p',j.company+' · '+j.location),el('p',(arrangement(j)==='Unknown'?'Work arrangement not stated':arrangement(j))+' · Match '+(j.score??'unknown')),

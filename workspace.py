@@ -11,7 +11,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 import tenancy
-from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit,canonical,rank
+from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit,canonical,rank,PROGRAMME_REASON
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
@@ -210,7 +210,7 @@ def opportunity_order(job):
     coverage=job.get('target_priority',{}).get('coverage')
     # Ranking preference is separate from the heuristic match score.
     priority=base+(15*coverage/100 if score is not None and coverage is not None else 0)
-    return (flagged,bool(job.get('above_level')),-priority,-base,job.get('id',''))
+    return (flagged,bool(job.get('above_level')),bool(job.get('eligibility_checks')),-priority,-base,job.get('id',''))
 
 def merge_locations(jobs):
     """Fold one opening repeated per city into its best-ranked listing. Expects ranked input."""
@@ -224,7 +224,10 @@ def merge_locations(jobs):
 
 def enrich(j,p):
     j=dict(j)
-    if not title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))[0]:return None
+    title_ok,_,title_reason=title_fit(j.get('title',''),p.get('role',''),p.get('technical_only',False))
+    if not title_ok:return None
+    checks=[]
+    if title_reason==PROGRAMME_REASON:checks.append('The title does not name your field. Check which branches and skills it accepts.')
     if not location_fit(j.get('location',''),p.get('location','')):return None
     j['salary']=salary_monthly(j.get('description',''));j['level_hint']=level_hint(j['title'],j.get('description',''))
     j['experience_minimum']=experience_minimum(j.get('description',''))
@@ -241,8 +244,13 @@ def enrich(j,p):
         if actual not in ('entry','intern'):return None
     elif desired!='any' and actual!=desired:return None
     candidate_years=p.get('experience_years')
-    if candidate_years is not None and years is not None and years>candidate_years:return None
-    if candidate_years is None and desired not in ('any','experienced') and years is not None and years>=2:return None
+    accepted=candidate_years if candidate_years is not None else 1 if desired not in ('any','experienced') else None
+    if accepted is not None and years is not None and years>accepted:
+        # One year more than stated, or a title addressed to freshers, is a question for the reader, not a rejection.
+        near=candidate_years is not None and years-candidate_years<=1
+        if not near and not re.search(r'\bfreshers?\b',j['title'],re.I):return None
+        checks.append(f"The listing mentions {years} year{'' if years==1 else 's'} of experience"+(f'; your profile says {candidate_years}' if candidate_years is not None else '')+'. Check that you qualify.')
+    j['eligibility_checks']=checks
     from discovery import graduation_hint
     j['graduation_hint']=graduation_hint(j.get('description',''),p.get('graduation_year'))
     # A single matching keyword cannot justify a perfect score; cap sparse evidence.
@@ -377,7 +385,7 @@ def fit_warnings(job,profile):
     problems=[flag for flag in job.get('review_flags',[]) if not flag.startswith(('Explicit application deadline','Conflicting application deadlines','Experienced title with limited candidate experience'))]
     problems.extend(opportunity_review_flags(job))
     ok,_,reason=title_fit(job['title'],p['role'],p['technical_only'])
-    if not ok:problems.append(reason)
+    if not ok or reason==PROGRAMME_REASON:problems.append(reason)
     if p['location'] and not location_fit(job.get('location',''),p['location']):problems.append('Location preference not confirmed')
     years=experience_minimum(job.get('description',''))
     if p['experience_years'] is not None and years is not None and years>p['experience_years']:problems.append('Explicit experience exceeds preference')

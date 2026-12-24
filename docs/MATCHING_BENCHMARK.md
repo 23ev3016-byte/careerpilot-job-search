@@ -69,6 +69,8 @@ The student marked 32 yes, 17 no and 1 unsure. The rules did not change between 
 
 **Correction.** The scoring script first ignored relevant listings that a ranking did not show, which gave the fresher settings an AP of 1.00. It was corrected after the labels were read, and the table uses the corrected formula. The earlier results on this page do not change.
 
+**Later change.** After this result, roles asking for one more year than stated, and graduate programmes with a general title, are shown lower with a Check eligibility note. The table describes commit `403133a` and does not measure that change.
+
 ## Limits
 
 - One profile and one labeller. A second labeller would show how much people disagree.

@@ -120,6 +120,10 @@ NEIGHBOURS={'software':{'data','ai','cloud','security','test'},'data':{'ai','sof
  'embedded':{'chip','electrical'},'chip':{'embedded','electrical'},'electrical':{'embedded','chip'}}
 INDIAN_CITIES={'bangalore','bengaluru','mumbai','bombay','pune','hyderabad','chennai','delhi','new delhi','gurgaon','gurugram','noida','greater noida','lucknow','kolkata','ahmedabad','kochi','cochin','thiruvananthapuram','trivandrum','chandigarh','jaipur','indore','mysore','mysuru','navi mumbai'}
 CITY_ALIASES=[{'bangalore','bengaluru'},{'bombay','mumbai'},{'gurgaon','gurugram'},{'mysore','mysuru'},{'kochi','cochin'},{'trivandrum','thiruvananthapuram'},{'delhi','new delhi'}]
+# General graduate intakes often leave the field out of the title. They are shown for a manual check, not as a match.
+PROGRAMME=r'\b(?:graduate (?:engineer(?:ing)?|technical|technology|software|it) (?:trainees?|apprentices?|program(?:me)?)|(?:off campus|campus) (?:drive|hiring|recruitment)|graduate trainees?)\b'
+OTHER_FIELD=r'\b(?:mechanical|civil|chemical|cad|cae|production|manufacturing|mining|metallurg\w*|textile|automobile|marine|drawing|draughts\w*|maintenance|o&m|wind|solar|hr|mba)\b'
+PROGRAMME_REASON='Graduate programme; the title does not name your target field'
 def norm(value):return re.sub(r'\s+',' ',re.sub(r'[-_/]+',' ',str(value or '').casefold())).strip()
 def words(value):return set(re.findall(r'[a-z0-9]+(?:[+#]+)?',norm(value)))
 def phrase(value,text):return bool(re.search(r'(?<![a-z0-9])'+re.escape(value)+r'(?![a-z0-9])',text))
@@ -153,6 +157,7 @@ def title_fit(title,role='',technical_only=False):
     if re.search(EARLY,t) and not conflict:
         near={k for x in targets for f,v in FAMILIES.items() if re.search(v,x) for k in NEIGHBOURS[f]}&matched
         if near:return True,.5,'Internship or graduate role in a related field: '+', '.join(sorted(near))
+    if re.search(PROGRAMME,t) and not matched and not conflict and not re.search(OTHER_FIELD,t):return True,.2,PROGRAMME_REASON
     return False,0,'Target role title/family not matched'
 def location_fit(location,target):
     if not target.strip():return True

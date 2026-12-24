@@ -56,6 +56,33 @@ def swipe_journey(page):
     expect(page.locator('#jobs')).to_be_visible()
 
 
+def apply_journey(page):
+    """Resume draft, comparison and record from one window. Nothing is submitted."""
+    page.locator('#jobs article').first.get_by_role('button', name='Prepare & apply').click()
+    kit = page.locator('#applyKit')
+    expect(kit).to_be_visible()
+    expect(page.locator('#kitNote')).to_have_value(re.compile('^Dear Hiring Team'))
+    expect(page.locator('#kitLinks a').first).to_have_attribute('href', re.compile('^https://'))
+    page.locator('#kitResume').click()
+    expect(page.locator('#kitStatus')).to_contain_text('Choose a saved resume')
+    page.locator('#kitFile').set_input_files({'name': 'cv.txt', 'mimeType': 'text/plain', 'buffer': b'Demo Candidate\nSkills\nPython, SQL, C\nProjects\nBuilt a Python logger'})
+    with page.expect_download() as got:
+        page.locator('#kitResume').click()
+    assert re.fullmatch(r'Resume-[\w-]+\.docx', got.value.suggested_filename), got.value.suggested_filename
+    page.locator('#kitCompare').click()
+    expect(page.locator('#kitEvidence')).to_contain_text('In your resume')
+    assert page.evaluate('document.querySelector("#applyKit").scrollWidth<=innerWidth')
+    if os.getenv('CAPTURE_DIR'):
+        page.screenshot(path=os.environ['CAPTURE_DIR'] + '/demo-apply.png')
+    page.locator('#kitApplied').click()
+    expect(page.locator('#kitStatus')).to_contain_text('Enter the confirmation')
+    page.locator('#kitReceipt').fill('TEST-1')
+    page.locator('#kitApplied').click()
+    expect(page.locator('#kitStatus')).to_have_text('Recorded as applied.')
+    page.locator('#kitClose').click()
+    expect(kit).to_be_hidden()
+
+
 def run():
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
@@ -89,6 +116,7 @@ def run():
             expect(page.locator('#jobs')).to_contain_text('Payment language detected')
             if shots: page.screenshot(path=shots + '/demo-discover.png')
             swipe_journey(page)
+            apply_journey(page)
             page.set_viewport_size({'width': 390, 'height': 900})
             expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'false')
             for route in ('dashboard', 'discover', 'applications', 'outreach', 'practice', 'analytics', 'profile'):

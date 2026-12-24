@@ -452,6 +452,27 @@
 <button id="clear" class="secondary">Delete local workspace data</button>
 </div>
 </section>
+<dialog id="applyKit" aria-labelledby="kitTitle">
+<h2 id="kitTitle"></h2>
+<p id="kitCompany"></p>
+<div id="kitChecks"></div>
+<h3>1. Resume</h3>
+<label>Saved resume<select id="kitSaved"></select></label>
+<label>Or choose a file<input id="kitFile" type="file" accept=".pdf,.docx,.txt"></label>
+<button id="kitResume" class="primary" type="button">Download tailored resume</button>
+<button id="kitCompare" class="secondary" type="button">Compare with this job</button>
+<p class="muted">The Word draft keeps your own text and highlights skills this job mentions. Check layout, dates and facts before you use it.</p>
+<div id="kitEvidence"></div>
+<h3>2. Cover note</h3>
+<label>Draft from your saved profile. Edit it; it is not saved.<textarea id="kitNote" rows="7"></textarea></label>
+<button id="kitCopy" class="secondary" type="button">Copy note</button>
+<h3>3. Apply</h3>
+<p id="kitLinks">Checking the listing…</p>
+<label>After you submit: confirmation number or message<input id="kitReceipt" maxlength="500"></label>
+<button id="kitApplied" class="primary" type="button">Record as applied</button>
+<p id="kitStatus" role="status"></p>
+<button id="kitClose" class="secondary" type="button">Close</button>
+</dialog>
 <footer>Nothing is submitted or sent without your approval. Scores compare skills and preferences; they do not confirm eligibility.</footer>
 </main>
 <script src="/static/workspace.js" defer>
@@ -461,6 +482,8 @@
 <script src="/static/swipe.js" defer>
 </script>
 <script src="/static/desk.js" defer>
+</script>
+<script src="/static/apply.js" defer>
 </script>
 </body>
 </html>

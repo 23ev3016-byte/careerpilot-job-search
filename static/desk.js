@@ -126,7 +126,7 @@ function renderDesk(jobs,byId){
   $('assistant').onsubmit=e=>{
     e.preventDefault();
     const q=$('ask').value.toLowerCase();
-    const best=[...jobs].sort((a,b)=>Number(Boolean(a.above_level))-Number(Boolean(b.above_level))||b.score-a.score)[0];
+    const best=[...jobs].sort((a,b)=>Number(Boolean(a.above_level))-Number(Boolean(b.above_level))||needsCheck(a)-needsCheck(b)||b.score-a.score)[0];
     if(/week|progress|summary/.test(q))return tab('analytics');
     if(/skill|learn|gap/.test(q))return tab('learning');
     if(/interview/.test(q))return tab('practice');
@@ -169,8 +169,9 @@ function jobDetails(card,j){
     for(const x of (j.apply_links||[]).slice(1))more.append(link('Also on '+x.title,x.url),document.createTextNode(' '));
     if(j.link_kind==='other')more.before(el('p',UNKNOWN_SITE));
   }
+  for(const reason of j.eligibility_checks||[])more.before(el('p','Check eligibility: '+reason));
   for(const reason of j.review_flags||[])card.prepend(el('strong',reason));
-  card.append(action('Tailor resume',()=>{tab('advanced');$('advancedJob').value=j.id;$('advancedJob').onchange()}));
+  card.append(action('Prepare & apply',()=>openApplyKit(j)));
 }
 function filterJobRows(jobs,query,mode,minScore){
   const term=String(query||'').trim().toLowerCase();
@@ -182,9 +183,10 @@ function filterJobRows(jobs,query,mode,minScore){
   }).sort((a,b)=>{
     const flag=j=>Number(Boolean(j.review_flags?.length||j.graduation_hint?.status==='review'));
     const priority=j=>(j.score??-1)+(j.score!=null&&j.target_priority?.coverage!=null?0.15*j.target_priority.coverage:0);
-    return flag(a)-flag(b)||Number(Boolean(a.above_level))-Number(Boolean(b.above_level))||priority(b)-priority(a)||(b.score??-1)-(a.score??-1)||String(a.id||'').localeCompare(String(b.id||''));
+    return flag(a)-flag(b)||Number(Boolean(a.above_level))-Number(Boolean(b.above_level))||needsCheck(a)-needsCheck(b)||priority(b)-priority(a)||(b.score??-1)-(a.score??-1)||String(a.id||'').localeCompare(String(b.id||''));
   });
 }
+function needsCheck(j){return Number(Boolean(j.eligibility_checks?.length))}
 function parseSavedFilter(raw){
   try{
     const values=JSON.parse(raw);

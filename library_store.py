@@ -81,8 +81,7 @@ def save_practice(x:PracticeRecord):
     if not x.label.strip():w.fail(422,'Enter a practice label')
     return add_record('practice',{'label':x.label.strip(),'sections':x.sections},x.days,x.confirm)
 
-@w.app.get('/api/workspace/private-library/{identifier}/download')
-def download(identifier:str):
+def saved_resume(identifier):
     with w.db() as c:
         purge(c)
         row=c.execute("SELECT payload FROM private_library WHERE id=? AND kind='resume'",(identifier,)).fetchone()
@@ -90,7 +89,11 @@ def download(identifier:str):
     crypt=cipher()
     try:payload=json.loads(crypt.decrypt(row['payload']))
     except Exception:w.fail(409,'Cannot decrypt version with the configured key')
-    return Response(content=payload['text'],media_type='text/plain',headers={'Content-Disposition':'attachment; filename="careerpilot-resume-version.txt"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+    return payload['text']
+
+@w.app.get('/api/workspace/private-library/{identifier}/download')
+def download(identifier:str):
+    return Response(content=saved_resume(identifier),media_type='text/plain',headers={'Content-Disposition':'attachment; filename="careerpilot-resume-version.txt"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 @w.app.delete('/api/workspace/private-library/{identifier}')
 def delete(identifier:str):
