@@ -208,7 +208,7 @@ def build(out):
 
 
 def metrics(order, good, k=10):
-    """Precision and nDCG of the first k, and average precision over the whole list."""
+    """Precision and nDCG of the first k, and average precision. Relevant listings missing from the order count as misses."""
     hits = [i in good for i in order]
     gain = sum(1 / math.log2(n + 2) for n, hit in enumerate(hits[:k]) if hit)
     ideal = sum(1 / math.log2(n + 2) for n in range(min(k, len(good))))
@@ -217,7 +217,7 @@ def metrics(order, good, k=10):
         if hit:
             found += 1
             total += found / n
-    return {'p@10': sum(hits[:k]) / k, 'ndcg@10': gain / ideal if ideal else 0.0, 'ap': total / found if found else 0.0}
+    return {'p@10': sum(hits[:k]) / k, 'ndcg@10': gain / ideal if ideal else 0.0, 'ap': total / len(good) if good else 0.0}
 
 
 def score(out, labels, rounds=1000, current=False):
@@ -251,7 +251,8 @@ def score(out, labels, rounds=1000, current=False):
                 if i in good:
                     found += 1
                     total += found / seen
-        return total / found if found else 0.0
+        relevant = sum(n for i, n in count.items() if i in good)
+        return total / relevant if relevant else 0.0
     base = [ap(orders[data.get('baseline', 'rules')], c) for c in samples]
     result = {}
     print(f'{"ranking":<28}{"P@10":>6}{"nDCG@10":>9}{"AP":>7}   AP change against rules (95% interval)')
@@ -265,7 +266,7 @@ def score(out, labels, rounds=1000, current=False):
     if 'shown' in data:
         for name, order in data['rankings'].items():
             top = [i for i in order[:10] if i in known]
-            print(f'{name}: {data["shown"][name]} listings shown; {sum(i in good for i in top)} of the first {len(top)} judged are relevant')
+            print(f'{name}: {data["shown"][name]} listings shown; {sum(i in good for i in top)} of the first {len(top)} judged are relevant; {len(good & set(order))} of {len(good)} relevant listings shown, with {sum(i in known and i not in good for i in order)} wrong')
     print('One profile and one labeller. Listings outside the chosen set were not judged.')
     return result
 

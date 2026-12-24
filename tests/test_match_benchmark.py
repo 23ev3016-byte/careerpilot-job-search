@@ -39,3 +39,8 @@ def test_score_separates_a_better_ranking_and_ignores_unsure(tmp_path, capsys):
 def test_score_refuses_too_few_labels(tmp_path):
     ids = [f'j{n}' for n in range(20)]
     assert m.score(tmp_path, files(tmp_path, {i: 'yes' for i in ids}, {'rules': ids})) is None
+
+
+def test_relevant_listings_that_are_not_shown_lower_average_precision():
+    from scripts import match_benchmark as m
+    assert m.metrics(['a'], {'a', 'b'})['ap'] == 0.5 and m.metrics(['a', 'b'], {'a', 'b'})['ap'] == 1

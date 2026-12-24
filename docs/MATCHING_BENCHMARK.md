@@ -1,6 +1,6 @@
 # Matching benchmark
 
-**Status, 25 December 2026: first labelled result available. A fresh test set is still needed.**
+**Status, 25 December 2026: final result on a fresh labelled set available. See [Final result](#final-result).**
 
 The app ranks jobs with rules. BM25 keyword search and local embeddings were compared with them and showed no clear benefit, so they stay out of the app.
 
@@ -43,18 +43,34 @@ Neither BM25 nor embeddings was clearly better than the rules, so neither is in 
 | Rules now | 0.50 | 0.46 | 0.50 | 0.67 |
 | Rules now, level early and 0 years | 0.60 | 0.61 | 0.50 | 0.85 |
 
-**These are development results.** The rules were changed because of these listings, so the improvement is not proof for new ones. That needs a fresh labelled set. With 6 relevant listings after revision, P@10 cannot exceed 0.60.
+**These are development results.** The rules were changed because of these listings, so the improvement is not proof for new ones. The final result below uses a fresh set. With 6 relevant listings after revision, P@10 cannot exceed 0.60.
 
-## Fresh test set: not labelled yet
+## Final result
 
 On 25 December 2026, 125 public boards were found with openings in India. The 91 with at least five, or with an early-career one, are now in the app. They listed 1,947 openings in India, but only about 13 were technical and open to someone without experience.
 
 Google Jobs was added for this reason. One real scan with fresher settings and three target roles returned 40 listings, of which 36 passed the filters.
 
-The rules were then fixed at commit `403133a`, before the test listings were collected. The set takes 50 listings from 1,310: the boards above plus 12 Google Jobs searches. Listings seen earlier were left out. It compares the rules before the first labels with the fixed rules, each with neutral and fresher settings. Scores are hidden on the labelling page. No result exists until the listings are labelled.
+The rules were then fixed at commit `403133a`, before the test listings were collected. The set takes 50 listings from 1,310: the boards above plus 12 Google Jobs searches. Listings seen earlier were left out. It compares the rules before the first labels with the fixed rules, each with neutral and fresher settings. Scores are hidden on the labelling page.
+
+The student marked 32 yes, 17 no and 1 unsure. The rules did not change between the freeze and the labels.
+
+| Rules and settings | P@10 | AP | Relevant listings shown | Wrong listings shown |
+| --- | --- | --- | --- | --- |
+| Before, any level | 0.50 | 0.52 | 24 of 32 | 7 |
+| Fixed, any level | 0.80 | 0.83 | 29 of 32 | 7 |
+| Before, fresher settings | 1.00 | 0.56 | 18 of 32 | 0 |
+| Fixed, fresher settings | 1.00 | 0.72 | 23 of 32 | 0 |
+
+- With any level, the fixed rules are better than the earlier ones: the 95% interval for the AP change is +0.16 to +0.49.
+- With fresher settings, all 23 judged listings that the app showed were relevant. The app showed 41 in all, so 17 were not judged and 1 was unsure.
+- Fresher settings show 5 more relevant listings than before, but the intervals of the two versions overlap, so this gain is not proven.
+- Fresher settings hid 9 relevant listings. Six state a number of years, mostly one. Three are graduate programmes whose titles do not name a target role.
+
+**Correction.** The scoring script first ignored relevant listings that a ranking did not show, which gave the fresher settings an AP of 1.00. It was corrected after the labels were read, and the table uses the corrected formula. The earlier results on this page do not change.
 
 ## Limits
 
 - One profile and one labeller. A second labeller would show how much people disagree.
-- Metrics cover the 100 selected listings, not every listing collected.
+- Metrics cover the selected listings, not every listing collected. The final set favours the top of each ranking and junior titles, so "23 of 32" is not the share of all suitable jobs in India.
 - Embedding took about 0.2 seconds per listing on a laptop, which is too slow for the free demo server.
