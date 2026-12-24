@@ -102,6 +102,8 @@ def main():
                 raise ValueError('Provide --origin for HTTPS or a non-loopback address')
             if args.host != '127.0.0.1' and not args.cert:
                 raise ValueError('A non-loopback address needs --cert. Behind an HTTPS proxy keep the default host')
+            if (key.parent / 'serpapi.txt').is_file():  # optional Google Jobs search
+                env.setdefault('CAREERPILOT_SERPAPI_KEY_FILE', str(key.parent / 'serpapi.txt'))
             env.pop('CAREERPILOT_PUBLIC_ORIGIN', None)
             env.pop('CAREERPILOT_DEMO', None)
             base = f'http://127.0.0.1:{args.port}'

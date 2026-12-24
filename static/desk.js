@@ -148,6 +148,7 @@ function arrangement(job){
   const text=job.location+' '+job.title;
   return /\bhybrid\b/i.test(text)?'Hybrid':/\bremote\b/i.test(text)?'Remote':/\bon[- ]?site\b/i.test(text)?'On-site':'Unknown';
 }
+const UNKNOWN_SITE='Found only on lesser-known job sites. Confirm it on the company website before sharing personal details.';
 function jobDetails(card,j){
   const more=el('details');
   more.append(el('summary','Match evidence & eligibility'));
@@ -163,6 +164,11 @@ function jobDetails(card,j){
   card.querySelector('p').after(el('p',arrangement(j)+' · Match '+(j.score??'unknown')),more);
   if(j.base_score!=null)more.append(el('p','Base '+j.base_score+' · +5 per matching skill in your evidence (max 10), then evidence and seniority caps. Evidence: '+(j.evidence_skills.join(', ')||'none')));
   if(j.above_level)more.append(el('p','Senior role: listed after early-career matches. Set your years of experience in Candidate to change this.'));
+  if(j.source==='google'){
+    more.append(el('p','Found through Google Jobs'+(j.posted_text?', posted '+j.posted_text:'')+'. Confirm that it is still open.'));
+    for(const x of (j.apply_links||[]).slice(1))more.append(link('Also on '+x.title,x.url),document.createTextNode(' '));
+    if(j.link_kind==='other')more.before(el('p',UNKNOWN_SITE));
+  }
   for(const reason of j.review_flags||[])card.prepend(el('strong',reason));
   card.append(action('Tailor resume',()=>{tab('advanced');$('advancedJob').value=j.id;$('advancedJob').onchange()}));
 }

@@ -11,7 +11,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 import tenancy
-from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit,canonical
+from app import app, Search, jobs as search_jobs, Draft, draft as make_draft, safe_url,title_fit,location_fit,canonical,rank
 
 ROOT=Path(__file__).resolve().parent
 DB=Path(os.environ.get('CAREERPILOT_DB',str(ROOT/'data'/'workspace.sqlite3')))
@@ -91,6 +91,7 @@ class Profile(BaseModel):
     minimum_match:int=Field(default=0,ge=0,le=95)
     min_monthly_inr:int=Field(default=0,ge=0,le=10000000)
     level:str=Field(default='any',pattern='^(any|intern|entry|early|experienced)$')
+    google_jobs:bool=False
     scheduled:bool=False
     auto_prepare:bool=False
     interval_hours:int=Field(default=6,ge=1,le=168)
@@ -154,11 +155,15 @@ def experience_minimum(description):
 def level_hint(title,description):
     t=title.casefold()
     if re.search(r'\b(?:senior|sr\.?|staff|principal|lead|manager|director|head|architect)\b',t):return 'experienced'
-    if re.search(r'\b(intern|internship|trainee|apprentice)\b',t):return 'intern'
+    if re.search(r'\b(?:intern|internship|trainee|apprentice)s?\b',t):return 'intern'
     # Numbered grades above one, such as "Engineer 2", "SDE-III" or "Data Scientist III".
     if re.search(r'\b(?:engineer|developer|scientist|analyst|specialist|sde|swe)\s*[-,]?\s*(?:ii|iii|iv|v|[2-9])\b',t):return 'experienced'
-    if re.search(r'\b(junior|graduate|entry.level|associate|new grad|fresher)\b',t):return 'entry'
+    if re.search(r'\b(junior|graduate|entry.level|associate|new grad|freshers?)\b',t):return 'entry'
     return 'unknown'
+FEE=re.compile(r'\b(?:pay (?:a |the )?(?:registration|application|training) fee|send money|wire funds|(?:registration|application|training|course|enrol?lment|certificat(?:e|ion)|processing|joining) (?:fees?|charges?)|(?:refundable|security) deposit)\b',re.I)
+def payment_language(description):
+    """A request for money from the applicant. 'No registration fee' and similar denials do not count."""
+    return any(not re.search(r"\b(?:no|not|never|without|zero|free of|don.t|doesn.t|does not|do not)\b[^.\n]*$",description[max(0,m.start()-60):m.start()],re.I) for m in FEE.finditer(description))
 def level_from_years(level,years):
     """Stated years decide only when the title says nothing: '0-2 years' is entry level, '3+ years' is not."""
     if level!='unknown' or years is None:return level
@@ -250,7 +255,7 @@ def enrich(j,p):
     j['review_flags']=opportunity_review_flags(j)
     if j['level_hint']=='experienced' and candidate_years is not None and candidate_years<2:
         j['review_flags'].append('Experienced title with limited candidate experience; verify requirements.')
-    if re.search(r'\b(?:pay (?:a |the )?(?:registration|application|training) fee|send money|wire funds)\b',j.get('description',''),re.I):
+    if payment_language(j.get('description','')):
         j['review_flags'].append('Payment language detected. Verify the employer and never pay to apply.')
     score=j.get('score')
     if score is not None:
@@ -327,7 +332,10 @@ def state():
             'SELECT * FROM applications LEFT JOIN planning USING(job_id) ORDER BY updated DESC')}
         for r in c.execute('SELECT * FROM transitions ORDER BY id'):
             applications[r['job_id']]['history'].append(dict(r))
-        return {'account':tenancy.current().id if tenancy.multi_user() else None,'demo':tenancy.is_demo(),'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'skipped_job_ids':setting(c,'skipped_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+        return {'account':tenancy.current().id if tenancy.multi_user() else None,'demo':tenancy.is_demo(),'profile':p,'jobs':js,'latest_job_ids':setting(c,'latest_job_ids',[]),'skipped_job_ids':setting(c,'skipped_job_ids',[]),'applications':list(applications.values()),'contacts':[dict(r) for r in c.execute('SELECT * FROM contacts ORDER BY email')],'outreach':out,'interviews':[dict(r) for r in c.execute('SELECT * FROM interviews ORDER BY start DESC')],'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY id DESC LIMIT 80')],'scan':setting(c,'scan',{}),'source_health':setting(c,'source_health',{}),'scan_checkpoint':setting(c,'scan_checkpoint',{}),'email_applications':[dict(r) for r in c.execute('SELECT * FROM email_applications ORDER BY created DESC')],'google_account':TOKEN.get('account',''),'google':bool(TOKEN.get('access_token')),'google_jobs_ready':google_jobs_ready(),'google_configured':bool(os.environ.get('GOOGLE_CLIENT_ID') and os.environ.get('GOOGLE_CLIENT_SECRET'))}
+def google_jobs_ready():
+    import google_jobs
+    return google_jobs.enabled()
 @app.put('/api/workspace/profile')
 def profile(p:Profile):
     if tenancy.is_demo():
@@ -344,7 +352,7 @@ def profile(p:Profile):
     with db() as c:
         old=Profile.model_validate(setting(c,'profile',{})).model_dump()
         new=p.model_dump()
-        search_fields=('skills','target_skills','evidence','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level')
+        search_fields=('skills','target_skills','evidence','role','location','technical_only','boards','experience_years','graduation_year','minimum_match','min_monthly_inr','level','google_jobs')
         if any(old[k]!=new[k] for k in search_fields):put(c,'latest_job_ids',[])
         put(c,'profile',p.model_dump());audit(c,'profile.saved','Preferences saved; scheduling '+str(p.scheduled))
     return {'ok':True}
@@ -424,7 +432,9 @@ def scan():
 def run_scan():
     try:
         with db() as c:p=Profile.model_validate(setting(c,'profile',{})).model_dump()
-        if not p['boards']:fail(422,'Add at least one company board')
+        import google_jobs
+        use_google=p['google_jobs'] and google_jobs.enabled()
+        if not p['boards'] and not use_google:fail(422,'Add at least one company board')
         # Preserve complete successful results from provider; do not mark jobs closed from truncated rankings.
         boards=list(dict.fromkeys(p['boards']))
         SCAN_CANCEL.clear()
@@ -440,6 +450,17 @@ def run_scan():
             checkpoint['completed']=SCAN_PROGRESS['completed']
             with db() as c:put(c,'scan_checkpoint',checkpoint)
         if SCAN_CANCEL.is_set():fail(409,'Scan cancelled. Previous results retained.')
+        google={'searches':0,'cached':0,'found':0,'note':''}
+        if use_google:
+            rows,google=google_jobs.search(p)
+            result['fetched']+=len(rows)
+            # The employer's own board wins over the same opening found through Google.
+            opening=lambda j:tuple(re.sub(r'\W+',' ',j[k].casefold()).strip() for k in ('company','title'))
+            taken={opening(j) for j in result['jobs']}
+            for j in rows:
+                item=rank(j,p['skills'],p['role'],p['location'],p['technical_only'])
+                if item and opening(item) not in taken:
+                    taken.add(opening(item));result['jobs'].append(item)
         result['jobs']=list({x['id']:x for x in result['jobs']}.values())
         eligible=[x for j in result['jobs'] if (x:=enrich(j,p)) is not None]
         eligible.sort(key=opportunity_order)
@@ -448,13 +469,14 @@ def run_scan():
         with db() as c:
             if Profile.model_validate(setting(c,'profile',{})).model_dump()!=p:fail(409,'Settings changed during scan; run again')
             failed_boards={e.get('board') for e in result['errors']}
-            responding=[b for b in boards if b not in failed_boards]
+            responding=[b for b in boards if b not in failed_boards] or bool(google['searches'] or google['cached'])
             if responding:put(c,'latest_job_ids',[j['id'] for j in items])
             for j in items if responding else []:
                 c.execute('INSERT INTO jobs(id,data,seen,active) VALUES(?,?,?,1) ON CONFLICT(id) DO UPDATE SET data=excluded.data,seen=excluded.seen,active=1',(j['id'],dumps(j),now()))
             report={'at':now(),'fetched':result['fetched'],'matched':len(items),'eligible_matches':len(eligible),'repeated_listings':len(eligible)-len(merged),'boards_attempted':len(boards),'boards_succeeded':len(boards)-len({e.get('board') for e in result['errors']}),'errors':result['errors'],'responding_boards':[b for b in boards if b not in {e.get('board') for e in result['errors']}],'note':'Latest scan only; top 100 after eligibility filters. Historical saved applications remain available. Listings are not guaranteed open.'}
             report['cached_boards']=[b for b,info in result['sources'].items() if info.get('cached')]
-            report['status']='failed' if report['boards_succeeded']==0 else 'partial' if result['errors'] else 'complete'
+            report['google_jobs']=google if use_google else None
+            report['status']='failed' if not responding else 'partial' if result['errors'] or google.get('failed') else 'complete'
             report['previous_matches_retained']=not responding and bool(setting(c,'latest_job_ids',[]))
             if report['previous_matches_retained']:report['note']='All boards failed. Previous matches retained for manual review only; rescan before preparing a queue.'
             checkpoint.update(status=report['status'],finished=now())

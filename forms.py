@@ -25,6 +25,8 @@ def questions_from(data):
 @w.app.get('/api/workspace/form-checklist')
 def checklist(job_id:str):
     saved,p=job_record(job_id)
+    if saved.get('source')=='google':
+        return {'job_id':job_id,'title':saved['title'],'url':w.safe_url(saved.get('url')),'questions':[],'mode':'listing handoff','note':'Found through Google Jobs. Confirm on the listing page that it is open and genuine before entering personal details.'}
     if saved.get('source')!='greenhouse':
         fresh,_=fresh_job(job_id)
         return {'job_id':job_id,'title':fresh['title'],'url':fresh['url'],'questions':[],'mode':'official form handoff','note':'Public form metadata unavailable for this provider. Review the official form manually.'}
@@ -110,6 +112,8 @@ def delete_answer_memory():
 
 def check_route(job):
     result={'job_id':job['id'],'title':job['title'],'company':job['company'],'route':'unverified','url':None,'email_options':[]}
+    if job.get('source')=='google':
+        return {**result,'route':'open the listing','url':w.safe_url(job.get('url')) or None,'note':'Found through Google Jobs, so it cannot be rechecked automatically. Confirm that it is open and genuine. No application submitted.'}
     try:
         fresh,p=fresh_job(job['id'])
         warnings=w.fit_warnings({**job,**fresh},p)

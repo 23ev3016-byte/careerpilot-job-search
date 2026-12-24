@@ -72,6 +72,7 @@ def candidates(description):
     return [{'email':k,'evidence':v} for k,v in result.items()]
 def fresh_job(i):
     j,p=job_record(i)
+    if j.get('source')=='google':fail(422,'Found through Google Jobs: open the listing and confirm it there. It cannot be rechecked automatically.')
     if j.get('source') not in ('greenhouse','lever','ashby'):fail(422,'Unsupported employer board')
     try:items=fetch_board(j['source']+':'+j['company'])
     except Exception:fail(502,'Cannot revalidate employer listing')

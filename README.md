@@ -10,7 +10,7 @@ A job search workspace for students and early-career engineers. It finds opening
 
 | Area | Features |
 |---|---|
-| Find | Live listings from Greenhouse, Lever and Ashby job boards, filtered by role, location, level and salary |
+| Find | Live listings from Greenhouse, Lever and Ashby job boards, plus optional Google Jobs results, filtered by role, location, level and salary |
 | Understand | A match score with its reasons, missing skills, preferred skills, deadlines and warnings about payment requests |
 | Decide | Swipe, arrow keys or buttons to save or skip, with undo |
 | Apply | Resume comparison, a tailored DOCX draft that adds no new claims, form preparation and a browser helper that never submits |

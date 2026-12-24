@@ -99,7 +99,7 @@ def fetch_board(board):
     return jobs
 
 # Title evidence, not guessed eligibility. Generic seniority words do not establish a role match.
-GENERIC={'intern','internship','trainee','graduate','junior','associate','entry','level','fresher','new','grad','role','position','jobs','job','and','or','the','of','for','a','an'}
+GENERIC={'intern','internship','trainee','graduate','junior','associate','entry','level','fresher','freshers','interns','trainees','new','grad','role','position','jobs','job','and','or','the','of','for','a','an'}
 TECHNICAL=r'\b(?:engineer(?:ing)?|developer|software|programmer|data scientist|data analyst|analytics engineer|machine learning|artificial intelligence|ai|ml|devops|sre|cloud|embedded|firmware|hardware|electrical|electronics|power systems?|renewable|robotics|automation|semiconductor|analog|digital design|vlsi|fpga|cybersecurity|security engineer|network engineer|technical support|qa|quality assurance|test engineer|research engineer|research scientist)\b'
 NONTECH=r'\b(?:compliance|investigations?|aml|kyc|fraud|accounting|sales|marketing|recruit(?:er|ment|ing)|customer success|human resources|legal|finance|financial|business development|operations associate|customer support|risk analyst)\b'
 FAMILIES={
@@ -114,7 +114,7 @@ FAMILIES={
  'test':r'\b(?:qa|quality assurance|test engineer|validation engineer|verification engineer|characterization)\b',
 }
 # Internships are broad: a neighbouring technical field is shown, with a lower title score than the target itself.
-EARLY=r'\b(?:intern|internship|trainee|apprentice|graduate|new grad|fresher)\b'
+EARLY=r'\b(?:intern|internship|trainee|apprentice|graduate|new grad|fresher)s?\b'
 NEIGHBOURS={'software':{'data','ai','cloud','security','test'},'data':{'ai','software'},'ai':{'data','software'},
  'cloud':{'software','security'},'security':{'software','cloud'},'test':{'software'},
  'embedded':{'chip','electrical'},'chip':{'embedded','electrical'},'electrical':{'embedded','chip'}}

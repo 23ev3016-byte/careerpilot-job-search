@@ -13,3 +13,4 @@
 - Added a labelled matching benchmark for the rules, BM25 and local embeddings (docs/MATCHING_BENCHMARK.md), and a shorter README. Earlier text moved to docs/REFERENCE.md.
 - Fixed experience ranges that were missed, listed senior roles last for early-career users, and included internships in related technical fields, after the first labelled benchmark.
 - Added 91 company boards checked for openings in India, and roles asking for 0 to 2 years now count as entry level when the title gives no level.
+- Added optional Google Jobs listings through SerpApi, off by default, with search limits, a 20 hour cache and warnings for lesser-known sites (docs/GOOGLE_JOBS.md).
