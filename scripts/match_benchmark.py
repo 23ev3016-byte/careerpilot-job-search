@@ -200,7 +200,7 @@ def score(out, labels, rounds=1000, current=False):
     known = {i: v for i, v in given.items() if i in set(data['ids']) and v in ('yes', 'no')}
     good = {i for i, v in known.items() if v == 'yes'}
     print(f'{len(known)} labels used, {len(good)} relevant, {len(data["ids"]) - len(known)} unsure or missing')
-    minimum = min(50, len(data['ids']) * 4 // 5)
+    minimum = 40 if 'shown' in data else 50
     if len(known) < minimum or len(good) < 5:
         print(f'Too few labels for a comparison: at least {minimum} labels with 5 relevant are needed.')
         return None

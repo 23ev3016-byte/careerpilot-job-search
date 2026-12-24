@@ -45,6 +45,10 @@ Neither BM25 nor embeddings was clearly better than the rules, so neither is in 
 
 **These are development results.** The rules were changed because of these listings, so the improvement is not proof for new ones. That needs a fresh labelled set. With 6 relevant listings after revision, P@10 cannot exceed 0.60.
 
+## Fresh test set: not labelled yet
+
+On 25 December 2026, 125 public boards were found with openings in India. The 91 with at least five, or with an early-career one, are now in the app. They listed 1,947 openings in India, but only about 13 were technical and open to someone without experience. A 50-listing test set from them would hold too few relevant listings for a reliable number, so labelling waits for a source with more early-career openings. The `final` step of the script builds that set with the rules fixed beforehand.
+
 ## Limits
 
 - One profile and one labeller. A second labeller would show how much people disagree.
