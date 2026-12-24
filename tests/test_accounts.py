@@ -420,3 +420,25 @@ def test_operator_paths_must_be_separate(tmp_path, monkeypatch):
     for root, key in ((tmp_path / 'a', tmp_path / 'a' / 'k'), (accounts_admin.ROOT / 'x', tmp_path / 'k'), (tmp_path / 'a', accounts_admin.ROOT / 'k')):
         with pytest.raises(ValueError):
             accounts_admin.environment(root, key)
+
+
+def test_google_jobs_limits_are_per_account_and_answers_are_shared(monkeypatch, tmp_path):
+    import google_jobs
+    path = tmp_path / 'serpapi.txt'
+    path.write_text('a' * 64)
+    monkeypatch.setenv('CAREERPILOT_SERPAPI_KEY_FILE', str(path))
+    monkeypatch.setattr(google_jobs, 'searches_left', lambda secret: 200)
+    asked = []
+    row = {'title': 'Software Engineer Intern', 'company_name': 'Orchid Labs', 'location': 'India', 'description': 'Python',
+           'apply_options': [{'title': 'Orchid', 'link': 'https://careers.orchidlabs.com/1'}]}
+    monkeypatch.setattr(google_jobs, 'ask', lambda secret, phrase, india: asked.append(phrase) or [google_jobs.convert(row)])
+    settings = {'skills': ['Python'], 'role': 'Software Engineer', 'location': 'India', 'level': 'intern', 'google_jobs': True}
+    alice, bob = join('gja@example.com'), join('gjb@example.com')
+    for person, searches, cached in ((alice, 1, 0), (bob, 0, 1)):
+        assert person.put('/api/workspace/profile', json=settings).status_code == 200
+        report = person.post('/api/workspace/scan').json()
+        assert report['status'] == 'complete' and report['matched'] == 1
+        assert (report['google_jobs']['searches'], report['google_jobs']['cached']) == (searches, cached)
+    with google_jobs.store() as c:
+        who = [r[0] for r in c.execute('SELECT who FROM spent')]
+    assert len(asked) == len(who) == 1 and who[0] != 'local'
