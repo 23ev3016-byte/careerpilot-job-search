@@ -2,7 +2,7 @@
 
 A job search workspace for students and early-career engineers. It finds openings on public company job boards, explains why each one does or does not fit, and tracks the application through to interview. Nothing is sent or submitted without the user's approval.
 
-**[Try the live demo](https://careerpilot-ai-demo.onrender.com)**: no sign-up, sample data. The first visit can take about a minute while the free server wakes up.
+**[Try the live demo](https://careerpilot-demo-13-205-29-113.sslip.io)**: no sign-up, sample data.
 
 ![Dashboard with sample data](docs/screenshots/demo-dashboard.png)
 
@@ -69,10 +69,10 @@ The suite includes attempts by one account to read or change another account's d
 - LinkedIn, Naukri and Internshala are not covered, because they offer no open listing feed.
 - Applications are not submitted automatically.
 - Match quality has not been measured with human labels yet. The [benchmark](docs/MATCHING_BENCHMARK.md) compares the rules with BM25 and local embeddings once labels exist.
-- The public site is a demo. Real users would need permanent hosting and an independent security review.
+- The public site is a demo. Real accounts are by invitation only until an independent security review is done.
 
 ## Documents
 
-[User guide](docs/USER.md) · [Install and backup](docs/INSTALL.md) · [Demo](docs/DEMO.md) · [Security](SECURITY.md) · [Competitor research](docs/COMPETITIVE_STRATEGY.md) · [Roadmap](ROADMAP.md) · [Older reference](docs/REFERENCE.md)
+[User guide](docs/USER.md) · [Install and backup](docs/INSTALL.md) · [Demo](docs/DEMO.md) · [Deployment](docs/DEPLOYMENT.md) · [Security](SECURITY.md) · [Competitor research](docs/COMPETITIVE_STRATEGY.md) · [Roadmap](ROADMAP.md) · [Older reference](docs/REFERENCE.md)
 
 Built by Manas Mishra.

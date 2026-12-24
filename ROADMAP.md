@@ -38,4 +38,4 @@
 
 21. Matching next: collect listings labelled by someone other than the developer, then add required versus preferred skills and compare BM25 and a small local embedding model against the current rules. Adopt only what improves the labelled result.
 
-22. HTTPS origin, email verification and backups are implemented (docs/ACCOUNTS.md). Remaining before remote testers with real data: a persistent host, one live SMTP test, a practised restore, scheduled backups, privacy notice and terms, and an independent security review.
+22. HTTPS origin, email verification and backups are implemented (docs/ACCOUNTS.md). A persistent host and daily backups are in place (docs/DEPLOYMENT.md). Remaining before remote testers with real data: one live SMTP test, a practised restore, off-server backups, privacy notice and terms, and an independent security review.

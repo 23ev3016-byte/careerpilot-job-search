@@ -10,7 +10,7 @@ A free, link-only demonstration for a resume or portfolio. Each visitor clicks o
 
 Open http://127.0.0.1:8004. The server creates its own temporary folder and key and ignores any CareerPilot or Google settings in the environment, so it cannot reach a real workspace.
 
-Live at https://careerpilot-ai-demo.onrender.com since 23 December 2026, deployed from `5dec4cb`. Later commits need a manual deploy in Render.
+Live at https://careerpilot-demo-13-205-29-113.sslip.io since 24 December 2026 ([deployment](DEPLOYMENT.md)). The earlier Render copy at careerpilot-ai-demo.onrender.com returned 502 errors that day.
 
 ## Deploy on Render (free plan)
 

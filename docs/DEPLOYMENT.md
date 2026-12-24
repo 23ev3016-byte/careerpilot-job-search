@@ -1,7 +1,28 @@
-# Deployment decision
+# Deployment
 
-Prefer a trusted existing computer on loopback. Hosting is available only while that machine and the server are running. Codex Cloud here is a development workspace with no permanent hosting guarantee. No public service or account was provisioned.
+Two sites run on one Ubuntu server (AWS EC2 t4g.small, Mumbai) since 24 December 2026, behind Caddy, which provides HTTPS:
 
-For an existing private Linux host, follow [private deployment](../deploy/PRIVATE_SERVER.md) and [password protection](../deploy/FREE_PRIVATE_HOST.md). Keep the loopback port binding and tunnel. Use a persistent /data volume. Protect the vault key separately. Use a single replica, a non-root UID and read-only image. The optional build argument for managed networks is `docker build --secret id=build_ca,src=/etc/ssl/certs/ca-certificates.crt -t careerpilot .` with an administrator-trusted CA bundle. This mount applies only to build time.
+| Site | Address | Data |
+| --- | --- | --- |
+| Public demo | https://careerpilot-demo-13-205-29-113.sslip.io | Invented, erased after about two hours |
+| Accounts, by invitation | https://careerpilot-13-205-29-113.sslip.io | Kept in `/var/lib/careerpilot` |
 
-[Free tier references](../deploy/ZERO_COST.md) describe alternatives. Sleeping instances cannot run reliable scheduled jobs. Ephemeral storage cannot retain SQLite safely. Hosts needing a billing account or paid disk are outside this deployment plan. No provider availability, quotas or eligibility were guaranteed.
+The server also runs another project. CareerPilot has its own system users, memory and processor limits, and listens on loopback only.
+
+## Update
+
+Commit first, then run `powershell -ExecutionPolicy Bypass -File deploy\aws\push.ps1`. It sends the committed code, installs dependencies, restarts both services and checks their health. Account data and keys are kept. The previous code stays in `/opt/careerpilot/code.old`.
+
+## Invite someone
+
+`powershell -ExecutionPolicy Bypass -File deploy\aws\invite.ps1` asks for the email and prints a single-use code. Add `-Admin` for an administrator.
+
+## Backups
+
+An encrypted backup is made daily at 21:30 UTC in `/var/backups/careerpilot`, keeping 14. These copies are on the same server, so copy them elsewhere too. They cannot be opened without `/etc/careerpilot/master.key`; keep a copy of that key away from the backups.
+
+## Not done
+
+Email verification (needs SMTP), Google connection (needs an OAuth client for this address), off-server backups, a restore practised on this server, and an independent security review.
+
+Running on your own computer is described in [INSTALL.md](INSTALL.md).

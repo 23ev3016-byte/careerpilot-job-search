@@ -118,3 +118,6 @@ Checked https://careerpilot-ai-demo.onrender.com (`5dec4cb`) in Chromium: health
 ### Matching benchmark tooling, 23 December 2026
 
 244 backend tests (198 general, 26 accounts and two-process, 20 public access), JavaScript checks and three Chromium journeys passed on Windows. The rankings ran on 611 public listings with local embeddings, and the labelling page was checked in Chromium. No human labels exist yet, so there is no quality result.
+
+## AWS deployment, 24 December 2026
+The Python suite passed on Windows (244 tests). Against the live sites: the demo swipe journey passed in Chromium without page errors, and a scan of four public boards fetched 65 listings in 2.9 seconds without board errors. With a throwaway account on the accounts site, a wrong invitation returned 403, registration and sign-in worked, a wrong password returned 401, a foreign origin returned 403, and deletion removed the account and its files. Application ports were not reachable from outside. One backup was written and verified with no accounts in it. Load from many visitors and restore on the server were not tested.
