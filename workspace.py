@@ -159,6 +159,10 @@ def level_hint(title,description):
     if re.search(r'\b(?:engineer|developer|scientist|analyst|specialist|sde|swe)\s*[-,]?\s*(?:ii|iii|iv|v|[2-9])\b',t):return 'experienced'
     if re.search(r'\b(junior|graduate|entry.level|associate|new grad|fresher)\b',t):return 'entry'
     return 'unknown'
+def level_from_years(level,years):
+    """Stated years decide only when the title says nothing: '0-2 years' is entry level, '3+ years' is not."""
+    if level!='unknown' or years is None:return level
+    return 'experienced' if years>=2 else 'entry'
 def deadline_hint(description, today=None):
     """Only explicit, unambiguous calendar dates; never infer a closing date."""
     today=today or datetime.now(timezone.utc).date()
@@ -221,7 +225,7 @@ def enrich(j,p):
     j['experience_minimum']=experience_minimum(j.get('description',''))
     if j.get('employment_type')=='Intern' and j['level_hint']!='experienced':j['level_hint']='intern'
     years=j['experience_minimum']
-    if j['level_hint']=='unknown' and years is not None and years>=2:j['level_hint']='experienced'
+    j['level_hint']=level_from_years(j['level_hint'],years)
     # Without stated experience the reader is assumed to be early in their career: senior roles stay visible, but last.
     stated=p.get('experience_years')
     j['above_level']=j['level_hint']=='experienced' and p['level']!='experienced' and (stated is None or stated<2)
@@ -372,7 +376,7 @@ def fit_warnings(job,profile):
     if p['experience_years'] is None and p['level'] not in ('any','experienced') and years is not None and years>=2:problems.append('Experience requires review')
     actual=level_hint(job['title'],job.get('description',''))
     if job.get('employment_type')=='Intern' and actual!='experienced':actual='intern'
-    if actual=='unknown' and years is not None and years>=2:actual='experienced'
+    actual=level_from_years(actual,years)
     if actual=='experienced' and p['experience_years'] is not None and p['experience_years']<2:problems.append('Experienced title with limited candidate experience; verify requirements.')
     if p['level']=='early' and actual not in ('entry','intern') or p['level'] not in ('any','early') and actual!=p['level']:problems.append('Role seniority does not match')
     if p['min_monthly_inr']:

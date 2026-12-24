@@ -43,3 +43,19 @@ def test_senior_roles_go_last_unless_experience_is_stated():
 def test_related_internships(title, role, expected):
     ok, score, _ = title_fit(title, role, True)
     assert ok == expected and score == (.5 if expected else 0)
+
+
+def test_stated_years_set_the_level_only_when_the_title_is_silent():
+    assert [w.level_from_years('unknown', y) for y in (None, 0, 1, 2, 5)] == ['unknown', 'entry', 'entry', 'experienced', 'experienced']
+    assert w.level_from_years('intern', 3) == 'intern'
+    fresher = w.Profile(role='software engineer', level='early', experience_years=0).model_dump()
+    job = {'title': 'Software Engineer', 'description': '0-2 years of experience in Python'}
+    assert w.enrich(job, fresher)['level_hint'] == 'entry' and w.fit_warnings(job, fresher) == []
+    assert w.enrich(job | {'description': '3-5 years of experience'}, fresher) is None
+
+
+def test_india_boards_are_valid_unique_and_within_the_limit():
+    from fastapi.testclient import TestClient
+    boards = [x['board'] for x in TestClient(w.app, headers={'X-CareerPilot': 'local'}).get('/api/workspace/india-boards').json()]
+    assert 50 < len(boards) == len(set(boards)) <= 120
+    assert w.Profile(boards=boards)

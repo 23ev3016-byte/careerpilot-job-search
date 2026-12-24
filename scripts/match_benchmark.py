@@ -7,6 +7,12 @@
 `--current` adds the rules as they are in this checkout. After rules are changed because of these labels, that row
 shows a development result, not proof for new listings.
 
+  python scripts/match_benchmark.py rank --out DIR --to FILE     save this checkout's order for DIR/jobs.json
+  python scripts/match_benchmark.py final --out DIR --before FILE [--previous OLD]
+
+`final` makes a fresh test set after the rules are fixed: `collect --india` first, then `rank` in the older checkout,
+then `final` here. Listings seen in OLD/jobs.json are left out.
+
 `build` compares embeddings only when fastembed is installed. The labelling page hides every score and shuffles
 the listings, so a label cannot follow a ranker. Keep DIR outside the repository: it contains listing text.
 """
@@ -37,7 +43,7 @@ def save(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
-def collect(out):
+def collect(out, boards=BOARDS):
     from app import fetch_board, location_fit
 
     def one(board):
@@ -47,7 +53,7 @@ def collect(out):
             return board, [], type(error).__name__
     jobs = {}
     with ThreadPoolExecutor(8) as pool:
-        for board, rows, error in pool.map(one, BOARDS):
+        for board, rows, error in pool.map(one, boards):
             local = [j for j in rows if location_fit(j.get('location', ''), PROFILE['location'])]
             print(f'{board}: {len(rows)} listings, {len(local)} in India {error}')
             jobs.update({j['id']: j for j in local})
@@ -74,6 +80,58 @@ def rules_order(jobs, **settings):
         found = found and w.enrich(found, profile)
         rules.append(w.opportunity_order(found)[:-1] if found else (2,))
     return sorted(range(len(jobs)), key=lambda i: (rules[i], jobs[i]['id']))
+
+
+def shown_orders(jobs):
+    """What a user would see with neutral and with fresher settings. Rejected listings follow and are not counted as shown."""
+    import workspace as w
+    from app import rank
+    out = {}
+    for name, settings in (('any level', {}), ('fresher settings', {'level': 'early', 'experience_years': 0})):
+        profile = w.Profile(**PROFILE, name='', evidence='', boards=[], **{'level': 'any', **settings}).model_dump()
+        found = [rank(j, profile['skills'], profile['role'], profile['location'], True) for j in jobs]
+        found = sorted(filter(None, (f and w.enrich(f, profile) for f in found)), key=w.opportunity_order)
+        out[name] = [f['id'] for f in found]
+    return out
+
+
+def final(out, before, previous=None, size=50, depth=10):
+    """Blind test set: the first `depth` of every order, then listings drawn without the rankings."""
+    import subprocess
+    import workspace as w
+    jobs = load(out / 'jobs.json')
+    if previous:
+        old = load(previous / 'jobs.json')
+        same = lambda j: (j['company'], re.sub(r'\W+', ' ', j['title'].casefold()))
+        ids, titles = {j['id'] for j in old}, {same(j) for j in old}
+        jobs = [j for j in jobs if j['id'] not in ids and same(j) not in titles]
+    jobs = unique(jobs)
+    kept = {j['id']: j for j in jobs}
+    orders = {'before, ' + n: [i for i in o if i in kept] for n, o in load(before).items()}
+    orders |= {'now, ' + n: [i for i in o if i in kept] for n, o in shown_orders(jobs).items()}
+    chosen = list(dict.fromkeys(i for at in range(depth) for o in orders.values() for i in o[at:at + 1]))
+    rng = random.Random(SEED)
+    rest = [i for i in kept if i not in chosen]
+    rng.shuffle(rest)
+    rest.sort(key=lambda i: w.level_hint(kept[i]['title'], kept[i]['description']) not in ('intern', 'entry'))
+    chosen = (chosen + rest)[:max(size, len(chosen))]
+    rng.shuffle(chosen)
+    commit = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    # Orders keep only judged listings; `shown` is how many listings each order really had.
+    save(out / 'set.json', {'profile': PROFILE, 'person': PERSON, 'pool': len(jobs), 'ids': chosen, 'rules_commit': commit, 'baseline': 'before, any level',
+                            'shown': {n: len(o) for n, o in orders.items()},
+                            'rankings': {n: [i for i in o if i in set(chosen)] for n, o in orders.items()}})
+    write_page(out, [kept[i] for i in chosen])
+    print(len(jobs), 'fresh listings;', 'shown:', {n: len(o) for n, o in orders.items()}, '; page has', len(chosen))
+
+
+def write_page(out, jobs):
+    cards = [{k: j.get(k, '') for k in ('id', 'title', 'company', 'location', 'url')} | {'description': j['description'][:6000]} for j in jobs]
+    page = (ROOT / 'scripts' / 'label_page.html').read_text(encoding='utf-8')
+    # Each set keeps its own saved progress and download name.
+    page = page.replace("'careerpilot-labels'", json.dumps('careerpilot-' + out.name)).replace("'labels.json'", json.dumps(out.name + '.json'))
+    data = json.dumps({'person': PERSON, 'skills': PROFILE['skills'], 'jobs': cards}, ensure_ascii=False).replace('<', '\\u003c')
+    (out / 'label.html').write_text(page.replace('/*DATA*/null', data), encoding='utf-8')
 
 
 def rankings(jobs):
@@ -120,10 +178,7 @@ def build(out):
     rng.shuffle(chosen)
     save(out / 'set.json', {'profile': PROFILE, 'person': PERSON, 'pool': len(jobs), 'ids': [jobs[i]['id'] for i in chosen],
                             'rankings': {name: [jobs[i]['id'] for i in order if i in set(chosen)] for name, order in ranked.items()}})
-    cards = [{k: jobs[i].get(k, '') for k in ('id', 'title', 'company', 'location', 'url')} | {'description': jobs[i]['description'][:6000]} for i in chosen]
-    page = (ROOT / 'scripts' / 'label_page.html').read_text(encoding='utf-8')
-    data = json.dumps({'person': PERSON, 'skills': PROFILE['skills'], 'jobs': cards}, ensure_ascii=False).replace('<', '\\u003c')
-    (out / 'label.html').write_text(page.replace('/*DATA*/null', data), encoding='utf-8')
+    write_page(out, [jobs[i] for i in chosen])
     print(f'{len(chosen)} of {len(jobs)} listings chosen. Open {out / "label.html"}')
 
 
@@ -145,8 +200,9 @@ def score(out, labels, rounds=1000, current=False):
     known = {i: v for i, v in given.items() if i in set(data['ids']) and v in ('yes', 'no')}
     good = {i for i, v in known.items() if v == 'yes'}
     print(f'{len(known)} labels used, {len(good)} relevant, {len(data["ids"]) - len(known)} unsure or missing')
-    if len(known) < 50 or len(good) < 5:
-        print('Too few labels for a comparison: at least 50 labels with 5 relevant are needed.')
+    minimum = min(50, len(data['ids']) * 4 // 5)
+    if len(known) < minimum or len(good) < 5:
+        print(f'Too few labels for a comparison: at least {minimum} labels with 5 relevant are needed.')
         return None
     orders = {n: [i for i in o if i in known] for n, o in data['rankings'].items()}
     if current:
@@ -171,7 +227,7 @@ def score(out, labels, rounds=1000, current=False):
                     found += 1
                     total += found / seen
         return total / found if found else 0.0
-    base = [ap(orders['rules'], c) for c in samples]
+    base = [ap(orders[data.get('baseline', 'rules')], c) for c in samples]
     result = {}
     print(f'{"ranking":<28}{"P@10":>6}{"nDCG@10":>9}{"AP":>7}   AP change against rules (95% interval)')
     for name, order in orders.items():
@@ -179,23 +235,38 @@ def score(out, labels, rounds=1000, current=False):
         change = sorted(ap(order, c) - b for c, b in zip(samples, base))
         low, high = change[int(rounds * .025)], change[int(rounds * .975)]
         result[name] = m | {'low': low, 'high': high}
-        verdict = '' if name == 'rules' else 'better' if low > 0 else 'worse' if high < 0 else 'no clear difference'
+        verdict = '' if name == data.get('baseline', 'rules') else 'better' if low > 0 else 'worse' if high < 0 else 'no clear difference'
         print(f'{name:<28}{m["p@10"]:>6.2f}{m["ndcg@10"]:>9.2f}{m["ap"]:>7.2f}   {low:+.2f} to {high:+.2f}  {verdict}')
+    if 'shown' in data:
+        for name, order in data['rankings'].items():
+            top = [i for i in order[:10] if i in known]
+            print(f'{name}: {data["shown"][name]} listings shown; {sum(i in good for i in top)} of the first {len(top)} judged are relevant')
     print('One profile and one labeller. Listings outside the chosen set were not judged.')
     return result
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=('collect', 'build', 'score'))
+    parser.add_argument('step', choices=('collect', 'build', 'rank', 'final', 'score'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--labels', type=Path)
     parser.add_argument('--current', action='store_true')
+    parser.add_argument('--india', action='store_true', help='collect from the India boards in discovery.py')
+    parser.add_argument('--to', type=Path)
+    parser.add_argument('--before', type=Path)
+    parser.add_argument('--previous', type=Path)
     a = parser.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     if a.step == 'score':
         if not a.labels:
             parser.error('score needs --labels')
         score(a.out, a.labels, current=a.current)
+    elif a.step == 'rank':
+        save(a.to, shown_orders(load(a.out / 'jobs.json')))
+    elif a.step == 'final':
+        final(a.out, a.before, a.previous)
+    elif a.step == 'collect' and a.india:
+        from discovery import INDIA
+        collect(a.out, [p + ':' + s for p, slugs in INDIA.items() for s in slugs.split()])
     else:
         {'collect': collect, 'build': build}[a.step](a.out)

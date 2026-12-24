@@ -3,9 +3,22 @@ import re
 from pydantic import BaseModel,Field
 from workspace import app,db,setting,loads,audit,now
 from advanced import fresh_job
+PUBLIC_PAGES={'greenhouse':'https://job-boards.greenhouse.io/','lever':'https://jobs.lever.co/','ashby':'https://jobs.ashbyhq.com/'}
 GH="""enterpret cloudsek cloudflare superapp stripe databricks figma notion discord reddit airbnb lyft doordash roblox dropbox coinbase robinhood plaid affirm brex ramp rippling deel gusto checkr asana duolingo coursera udemy datadog mongodb elastic grafanalabs hashicorp confluent snowflake cockroachlabs timescale redis postman browserstack chargebee freshworks clevertap moengage tekion highspot thoughtspot rubrik cohesity nutanix zscaler crowdstrike sentinelone wiz snyk tenable rapid7 veeam purestorage scaleai anthropic openai huggingface waymo aurora anduril spacex rocketlab planet jobyaviation lucidmotors rivian ford ambarella groq cerebras tenstorrent dmatrix etas siemensenergy formenergy aurorasolar stem energyvault firstsolar enphase""".split()
 LEVER="""merklescience fampay aeva brillio-2 palantir spotify netflix canva shopify wealthsimple uphold chainalysis polygonlabs matterport o9solutions vanta zapier loom sourcegraph retool mixpanel amplitude labelbox shieldai figureai appliedintuition chargepoint evgo volta zoox jobyaviation veeva hightouch""".split()
 ASHBY="""linear ashby ramp notion perplexity cursor vercel replit elevenlabs mistral hedra mercor modal railway supabase""".split()
+# Boards that listed at least five openings in India, or an early-career one, when checked on INDIA_CHECKED.
+INDIA_CHECKED='2026-12-25'
+INDIA={'greenhouse':"""cloudsek rubrik inmobi squarepointcapital enterpret sigmoid gleanwork towerresearchcapital okta mongodb zscaler purestorage databricks stripe coupang
+anaplan payoneer highradius tide gitlab razorpaysoftwareprivatelimited hackerrank quince roblox truecaller fivetran netskope asteralabs imc
+chargepoint glance sumologic graphcore logicmonitor twilio elastic gravitonresearchcapital zoominfo anthropic commvault groww turing ivalua worldquant
+alphagrepsecurities datadog druva samsara coinbase singlestore tenstorrent yugabyte""",
+ 'lever':"""paytm brillio-2 zeta hevodata veeva safe fampay aeratechnology meesho mindtickle acceldata linkedin nium cred ion 100ms coupa aeva gushwork
+merklescience""",
+ 'ashby':"""apollo sarvam sophos tekion lyzr bureau signoz airwallex ema openai snowflake clickhouse vultr elevenlabs harvey spotdraft anyscale atlan cerebras"""}
+@app.get('/api/workspace/india-boards')
+def india_boards():
+    return [{'board':provider+':'+slug,'source':PUBLIC_PAGES[provider]+slug,'status':'had openings in India on '+INDIA_CHECKED} for provider,slugs in INDIA.items() for slug in slugs.split()]
 @app.get('/api/workspace/ashby-boards')
 def ashby_boards():
     return [{'board':'ashby:'+slug,'source':'https://jobs.ashbyhq.com/'+slug,'status':'unverified seed; scan to validate'} for slug in ASHBY]
@@ -97,7 +110,7 @@ def company_contact_research():
         if len(boards)>=6:break
     def research(board):
         provider,slug=board.split(':',1)
-        public={'greenhouse':'https://job-boards.greenhouse.io/','lever':'https://jobs.lever.co/','ashby':'https://jobs.ashbyhq.com/'}[provider]+slug
+        public=PUBLIC_PAGES[provider]+slug
         info={'board':board,'company':slug,'url':public,'status':'checked','contacts':[]}
         try:
             for job in fetch_board(board):

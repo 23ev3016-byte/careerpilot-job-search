@@ -463,6 +463,13 @@ function updateSetupProgress(){
 for(const id of ['skills','role','boards'])$(id).addEventListener('input',updateSetupProgress);
 async function setupSources(){
   if($('boards').value.trim())return;
+  const place=$('location').value.trim();
+  if(!place||/india/i.test(place)){
+    const india=await api('/india-boards');
+    if(!$('boards').value.trim())$('boards').value=india.map(x=>x.board).join('\n');
+    updateSetupProgress();
+    return;
+  }
   const [starter,expanded,ashby]=await Promise.all([api('/board-directory'),api('/expanded-boards'),api('/ashby-boards')]);
   const groups=[starter,expanded.filter(x=>x.board.startsWith('greenhouse:')),expanded.filter(x=>x.board.startsWith('lever:')),ashby],selected=new Set();
   for(let i=0;i<Math.max(...groups.map(g=>g.length));i++)for(const g of groups)if(g[i]&&selected.size<120)selected.add(g[i].board);
@@ -473,6 +480,15 @@ $('setupSources').onclick=async()=>{
   const b=$('setupSources');b.disabled=true;
   try{await setupSources();$('setupResult').textContent='Search sources ready. Review or edit them before scanning.'}
   catch(e){$('setupResult').textContent=e.message}finally{b.disabled=false}
+};
+$('indiaBoards').onclick=async()=>{
+  const b=$('indiaBoards');b.disabled=true;
+  try{
+    const india=(await api('/india-boards')).map(x=>x.board),old=$('boards').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    const merged=[...new Set([...india,...old])],kept=merged.slice(0,120);
+    $('boards').value=kept.join('\n');updateSetupProgress();
+    $('setupResult').textContent=india.length+' companies with recent India openings added first. '+(merged.length>120?merged.length-120+' earlier boards were removed to stay within 120. ':'')+'Save to use them.';
+  }catch(e){$('setupResult').textContent=e.message}finally{b.disabled=false}
 };
 function compareSkillMentions(skills,jd){
   const seen=new Set(),unique=[];
