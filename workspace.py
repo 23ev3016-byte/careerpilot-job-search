@@ -256,6 +256,8 @@ def enrich(j,p):
     # A single matching keyword cannot justify a perfect score; cap sparse evidence.
     n=len(j.get('matched',[]))+len(j.get('missing',[]))
     from app import skills_in
+    from skills import explain_fit
+    j['fit']=explain_fit(j['title'],j.get('description',''),j.get('matched',[]),j.get('missing',[]))
     evidence={skill.casefold() for skill in skills_in(p.get('evidence',''))}
     j['evidence_skills']=[skill for skill in j.get('matched',[]) if skill.casefold() in evidence]
     j['target_priority']=target_skill_priority(j,p)

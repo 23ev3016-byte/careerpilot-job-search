@@ -38,6 +38,7 @@ PROFILE = {
 }
 JOBS = (
     ('orchid-sample', 'Graduate Software Engineer', 'Bengaluru, India', 'Entry level role building REST APIs in Python and FastAPI with SQL. Git and Linux required. Docker is a plus. INR 60,000 per month.', 'Interview'),
+    ('neem-sample', 'Backend Software Engineer', 'Gurugram, India', 'Must have Kubernetes and AWS in production. Services in Python and FastAPI with SQL and Pandas, on Linux, with Git.', None),
     ('kestrel-sample', 'Data Analyst Intern', 'Pune, India', 'Internship working with Python, Pandas and SQL. Tableau is useful. Stipend INR 25,000 per month.', 'Applied'),
     ('tamarind-sample', 'Embedded Software Engineer', 'Hyderabad, India', 'Develop firmware in C++ for Embedded Systems on Linux. Knowledge of FPGA is a plus. Graduates of 2027 may apply.', 'Ready for review'),
     ('monsoon-sample', 'Junior Backend Engineer', 'Remote, India', 'Services written in Go and PostgreSQL, deployed on Kubernetes. Python and Git also used.', 'Saved'),

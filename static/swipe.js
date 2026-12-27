@@ -16,7 +16,7 @@ function deckCard(j){
   if(j.link_kind==='other')d.append(el('p',UNKNOWN_SITE));
   const deadline=j.deadline_hint?.date;
   d.append(el('h3',j.title),el('p',j.company+' · '+j.location),el('p',(arrangement(j)==='Unknown'?'Work arrangement not stated':arrangement(j))+' · Match '+(j.score??'unknown')),
-    el('p','Matching skills: '+(j.matched.join(', ')||'None')),...skillGaps(j),
+    ...fitVerdict(j),el('p','Matching skills: '+(j.matched.join(', ')||'None')),...skillGaps(j),
     el('p',j.salary?'Salary evidence: '+j.salary.evidence:'Salary unconfirmed'),
     ...(deadline?[el('p','Application deadline mentioned: '+deadline)]:[]),link(listingLabel(j),j.url));
   let start=null,shift=0;

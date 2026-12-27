@@ -79,3 +79,7 @@ dialog{width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflo
 dialog::backdrop{background:rgb(16 21 31/.55)}
 #kitLinks a{display:inline-block;margin:0 14px 8px 0}#kitLinks span{display:block}
 #kitChecks p{color:var(--ink);border-left:3px solid var(--accent);padding-left:10px}
+
+.fit{margin:8px 0;padding:8px 12px;border-left:4px solid #246943;background:#eef4ea;color:#23322e;font-size:14px;border-radius:4px}
+.fit.gap{border-color:#b3541e;background:#fbf0e6}
+.demo-fit{margin-bottom:16px}.demo-fit .fit{font-size:17px;padding:14px 16px}

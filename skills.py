@@ -121,3 +121,70 @@ def optional_skills(title, description):
         mentions.setdefault(name, []).append(any(a <= start < b for a, b in ranges))
     in_title = set(skills_in(title))
     return [name for name in SKILLS if name in mentions and name not in in_title and all(mentions[name])]
+
+
+# Wording that marks a skill as central. Section headings such as "Requirements:" do not count:
+# most listings put every skill under one, so they say nothing about which skill matters more.
+CORE_PHRASE = re.compile(
+    r"\b(?:must[ -](?:have|know)|(?<!not )(?<!n[’']t )(?:required|mandatory|essential)\b(?! (?:skills|qualifications|experience)\b)"
+    r'|(?:strong|solid|deep|excellent|proven) (?:\w+ )?(?:knowledge|experience|proficiency|understanding|command|grasp|background|expertise) (?:of|in|with)'
+    r'|proficien(?:t|cy) (?:in|with)|(?<!become an )expert(?:ise)? (?:in|with))\b', re.I)
+# "Python, Go or Java": one of them is enough, so the others are not gaps for someone who has one.
+CHOICE = re.compile(r'\b(?:or|either|one of|at least one|one or more|such as|like|similar|e\.g|for example)\b|\w\s?/\s?\w', re.I)
+STRONG_BEFORE = re.compile(r'\b(?:strong|solid|expert|advanced)\s+$', re.I)
+REPEATED = 3
+GENERIC = {'Communication', 'Project Management'}
+
+
+def explain_fit(title, description, matched, missing):
+    """Say in words how a listing fits, and which missing skills it stresses.
+
+    Never changes the score. A gap is called key only with evidence from the listing itself:
+    the job title, wording such as "must have", or repeated mentions.
+    """
+    optional = set(optional_skills(title, description))
+    have, gaps = [s for s in matched if s not in optional], [s for s in missing if s not in optional]
+    ranges = _optional_ranges(description)
+    in_title, stressed, count = set(skills_in(title)), set(), {}
+    stops = [0, *(m.end() for m in BREAK.finditer(description)), len(description)]
+    mentions = [(start, name) for start, _, name in spans(description)]
+    for start, name in mentions:
+        if any(a <= start < b for a, b in ranges):
+            continue
+        count[name] = count.get(name, 0) + 1
+        begin = max(s for s in stops if s <= start)
+        end = min((s for s in stops if s > start), default=len(description))
+        if CHOICE.search(description, begin, end) and any(begin <= at < end and other in matched for at, other in mentions):
+            continue
+        if CORE_PHRASE.search(description, begin, end) or STRONG_BEFORE.search(description[begin:start]):
+            stressed.add(name)
+    key = []
+    for name in gaps:
+        if name in in_title:
+            key.append((0, name, 'in the job title'))
+        elif name in GENERIC:
+            continue
+        elif name in stressed:
+            key.append((1, name, 'marked as required'))
+        elif count.get(name, 0) >= REPEATED:
+            key.append((2, name, f'mentioned {count[name]} times'))
+    key.sort(key=lambda k: (k[0], -count.get(k[1], 0)))
+    key_gaps = [{'skill': name, 'reason': reason} for _, name, reason in key]
+    total = len(have) + len(gaps)
+    return {'have': len(have), 'total': total, 'key_gaps': key_gaps, 'summary': _fit_sentence(have, gaps, key_gaps)}
+
+
+def _fit_sentence(have, gaps, key_gaps):
+    total = len(have) + len(gaps)
+    if not total:
+        return 'No known skills found in this listing. Read it in full before you decide.'
+    if not gaps:
+        if total == 1:
+            return f'You have the only skill found in this listing ({have[0]}). That is little to go on, so read it in full.'
+        return f'You have all {total} skills found in this listing.'
+    lead = f'You match {len(have)} of {total} skills'
+    if not key_gaps:
+        return lead + '. The listing does not stress any of the missing ones.'
+    named = ', '.join(f"{g['skill']} ({g['reason']})" for g in key_gaps[:3])
+    more = f' and {len(key_gaps) - 3} more' if len(key_gaps) > 3 else ''
+    return f"{lead}, but you miss what this job stresses most: {named}{more}."

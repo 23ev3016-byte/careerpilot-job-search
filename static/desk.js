@@ -75,7 +75,18 @@ function outcomes(rows){
   return {total:submitted.length,interviews:interviewed.length,
     rate:submitted.length?Math.round(interviewed.length*100/submitted.length)+'%':'—'};
 }
+// Demo only: open with the hard case, a decent score that hides the gaps the job cares about.
+function renderDemoFit(jobs){
+  const j=state.demo?jobs.filter(x=>x.fit?.key_gaps.length).sort((a,b)=>b.fit.total-a.fit.total)[0]:null,box=$('demoFit');
+  box.hidden=!j;
+  if(!j)return;
+  const more=el('button','See every job explained →');
+  more.className='secondary';more.type='button';more.onclick=()=>tab('discover');
+  box.replaceChildren(el('h2','A good score can hide a weak match'),el('p',j.title+' · Match '+(j.score??'unknown')+' (sample job)'),...fitVerdict(j),
+    el('p','You have: '+(j.matched.join(', ')||'none of them')),more);
+}
 function renderDesk(jobs,byId){
+  renderDemoFit(jobs);
   $('accountLink').hidden=!state.account||state.demo;$('demoBanner').hidden=!state.demo;$('classicLink').hidden=Boolean(state.account);
   syncChoices();
   const apps=state.applications, queue=apps.filter(a=>pending.includes(a.status));
